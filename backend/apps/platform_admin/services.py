@@ -43,3 +43,24 @@ def alert(workspace_id, source, message):
 def is_staff(user):
     staff = getattr(user, "staff", None) if user.is_authenticated else None
     return bool(staff and staff.status == "active")
+
+
+# ---- flags and per-workspace settings -------------------------------------------------------------
+def set_feature(workspace, key, enabled):
+    FeatureFlag.objects.update_or_create(workspace_id=workspace.id, key=key, defaults={"enabled": bool(enabled)})
+    cache.delete_many([f"flag:{workspace.id}:{key}:True", f"flag:{workspace.id}:{key}:False"])
+
+
+def feature_flags(workspace_id=None):
+    qs = FeatureFlag.objects.order_by("key", "workspace_id")
+    qs = qs.filter(workspace_id=workspace_id) if workspace_id else qs
+    return [{"workspace_id": str(f.workspace_id), "key": f.key, "enabled": f.enabled} for f in qs]
+
+
+def get_setting(key, default=None):
+    row = PlatformSetting.objects.filter(key=key).first()
+    return row.value if row else (default if default is not None else {})
+
+
+def set_setting(key, value):
+    PlatformSetting.objects.update_or_create(key=key, defaults={"value": value})

@@ -21,6 +21,11 @@ class ApiKeyAuthentication(authentication.BaseAuthentication):
             workspace_id = uuid.UUID(raw.split("_")[1])
         except (IndexError, ValueError):
             raise exceptions.AuthenticationFailed("Invalid API key.")
+        # A key speaks for one workspace only (FR-INT-01): never for its creator's account, other
+        # workspaces or the platform console.
+        root = f"/api/v1/workspaces/{workspace_id}"
+        if request.path_info != root and not request.path_info.startswith(root + "/"):
+            raise exceptions.AuthenticationFailed("API keys can only call their own workspace endpoints.")
         set_workspace(workspace_id)  # the key itself is tenant data; lookup is by secret hash
         key = APIKey.objects.select_related("created_by").filter(
             workspace_id=workspace_id, key_hash=hash_token(raw), revoked_at=None).first()

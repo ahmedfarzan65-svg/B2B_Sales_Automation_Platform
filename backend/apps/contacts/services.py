@@ -257,6 +257,7 @@ def duplicate_suggestions(ws):
 def merge(ws, primary_id, duplicate_ids, actor=None):
     """FR-DAT-04: keep the primary, fill its blanks from duplicates, then remove them."""
     from apps.audit.services import record
+    from apps.crm.services import merge_contact
     from apps.leads.services import merge_contact_leads
     primary = require(ws, primary_id)
     duplicates = [c for c in (get(ws, i) for i in duplicate_ids) if c and c.id != primary.id]
@@ -265,6 +266,7 @@ def merge(ws, primary_id, duplicate_ids, actor=None):
     merged_ids = [str(d.id) for d in duplicates]  # ids are cleared by delete()
     for dup in duplicates:
         merge_contact_leads(ws, dup.id, primary.id)
+        merge_contact(ws, dup.id, primary.id)  # deals, tasks, notes and timeline survive the delete
         inherited = {f: getattr(dup, f) for f in FIELDS if not getattr(primary, f) and getattr(dup, f)}
         status = dup.email_status
         attributes = {**dup.attributes, **primary.attributes}
