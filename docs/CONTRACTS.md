@@ -38,7 +38,7 @@ Add packages with `uv pip install --python .venv <pkg>` and list them for the le
 * Real providers (Apollo, Hunter, PDL, Google, Microsoft, Twilio, Anthropic, OpenAI) get real HTTP
   adapters behind an interface plus a deterministic sandbox/mock used when no credential exists.
   Sandbox data must be clearly labelled as sandbox in results and provenance.
-* Live email only when `settings.EMAIL_LIVE_SENDING` and recipient in `EMAIL_ALLOWLIST` (when set);
+* Live email only when `settings.EMAIL_LIVE_SENDING` and recipient in `EMAIL_ALLOWLIST` (an empty list allows nobody);
   otherwise the sandbox transport records the message as sent.
 
 ## Existing services (use them)

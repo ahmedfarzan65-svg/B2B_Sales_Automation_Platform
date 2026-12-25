@@ -1,0 +1,48 @@
+{
+  "rows": 10000,
+  "samples_per_endpoint": 60,
+  "import_seconds": 10.7,
+  "hardware": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "cpu": "Intel64 Family 6 Model 142 Stepping 10, GenuineIntel",
+    "logical_cpus": 8
+  },
+  "scope": "in-process, single client, no network or browser rendering; planner statistics refreshed",
+  "endpoints_ms": {
+    "leads?page_size=200": {
+      "p50": 88.6,
+      "p95": 149.9,
+      "p99": 159.4
+    },
+    "leads?page=40&page_size=200": {
+      "p50": 106.5,
+      "p95": 170.0,
+      "p99": 234.1
+    },
+    "leads?q=person12": {
+      "p50": 54.3,
+      "p95": 100.4,
+      "p99": 118.9
+    },
+    "leads?ordering=company": {
+      "p50": 59.3,
+      "p95": 80.4,
+      "p99": 139.5
+    },
+    "contacts?page_size=200": {
+      "p50": 25.4,
+      "p95": 79.6,
+      "p99": 91.9
+    },
+    "companies?page_size=200": {
+      "p50": 37.7,
+      "p95": 67.7,
+      "p99": 104.6
+    },
+    "analytics/overview": {
+      "p50": 4.4,
+      "p95": 5.9,
+      "p99": 35.4
+    }
+  }
+}

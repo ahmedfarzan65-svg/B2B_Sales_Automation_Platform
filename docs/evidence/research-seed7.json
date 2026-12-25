@@ -1,0 +1,112 @@
+{
+  "data": "synthetic fixtures",
+  "rq1_icp_ranking": {
+    "embedding": {
+      "ndcg@10": 0.529,
+      "ndcg@25": 0.6058,
+      "ndcg@5": 0.6247,
+      "precision@10": 0.6,
+      "precision@25": 0.72,
+      "precision@5": 0.8
+    },
+    "random": {
+      "ndcg@10": 0.1993,
+      "ndcg@25": 0.2418,
+      "ndcg@5": 0.0917,
+      "precision@10": 0.4,
+      "precision@25": 0.4,
+      "precision@5": 0.2
+    },
+    "rules": {
+      "ndcg@10": 0.9458,
+      "ndcg@25": 0.929,
+      "ndcg@5": 0.9165,
+      "precision@10": 1.0,
+      "precision@25": 0.96,
+      "precision@5": 1.0
+    }
+  },
+  "rq2_enrichment_order": {
+    "fixed": {
+      "cost_per_verified_email": 0.12969,
+      "cost_usd": 234.35,
+      "coverage": 0.9035,
+      "lookups": 3295,
+      "records": 2000,
+      "verified_emails": 1807
+    },
+    "hit_rate_per_cost": {
+      "cost_per_verified_email": 0.06736,
+      "cost_usd": 121.72,
+      "coverage": 0.9035,
+      "lookups": 3293,
+      "records": 2000,
+      "verified_emails": 1807
+    },
+    "random": {
+      "cost_per_verified_email": 0.09334,
+      "cost_usd": 168.66,
+      "coverage": 0.9035,
+      "lookups": 3340,
+      "records": 2000,
+      "verified_emails": 1807
+    }
+  },
+  "rq3_lead_scoring": {
+    "converted": 62,
+    "enough_data": true,
+    "k": 40,
+    "leads": 400,
+    "methods": [
+      {
+        "auc": 0.76,
+        "label": "Fit and engagement (live score)",
+        "lift": 3.55,
+        "method": "combined",
+        "precision_at_k": 0.55
+      },
+      {
+        "auc": 0.6884,
+        "label": "ICP fit only",
+        "lift": 2.1,
+        "method": "fit_only",
+        "precision_at_k": 0.325
+      },
+      {
+        "auc": 0.7322,
+        "label": "Engagement only",
+        "lift": 2.9,
+        "method": "engagement_only",
+        "precision_at_k": 0.45
+      },
+      {
+        "auc": 0.4648,
+        "label": "Newest first",
+        "lift": 0.81,
+        "method": "recency",
+        "precision_at_k": 0.125
+      },
+      {
+        "auc": 0.5,
+        "label": "Random order",
+        "lift": 0.48,
+        "method": "random",
+        "precision_at_k": 0.075
+      }
+    ]
+  },
+  "rq4_reply_classification": {
+    "accuracy": 1.0,
+    "auto_accuracy": 1.0,
+    "auto_actioned": 24,
+    "fixture_version": 1,
+    "replies": 25,
+    "sent_to_review": 1,
+    "threshold": 0.85
+  },
+  "seed": 7,
+  "versions": {
+    "embedder": "hashtf-512",
+    "local_model": "local-rules-v1"
+  }
+}
