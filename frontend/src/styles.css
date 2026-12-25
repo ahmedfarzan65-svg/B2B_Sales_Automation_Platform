@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-paper: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-ink: #142038;
+  --color-muted: #5b6577;
+  --color-line: #dce1e9;
+  --color-line-strong: #c3cad6;
+  --color-accent: #0e6a70;
+  --color-accent-strong: #0a5458;
+  --color-accent-soft: #e6f0f1;
+  --color-navy: #13203a;
+  --color-navy-raised: #1f2f4f;
+  --color-navy-line: #2b3a58;
+  --color-navy-muted: #aab4c8;
+  --color-warning: #8f590a;
+  --color-warning-soft: #fbf3e4;
+  --color-danger: #b42318;
+  --color-danger-soft: #fcedeb;
+  --color-success: #1d7a4c;
+  --color-success-soft: #e8f4ee;
+
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, serif;
+
+  --radius-*: initial;
+  --radius-control: 4px;
+  --radius-panel: 8px;
+  --radius-full: 9999px;
+
+  --shadow-*: initial;
+  --shadow-overlay: 0 12px 32px -12px rgb(19 32 58 / 0.28);
+}
+
+@layer base {
+  html { background: var(--color-paper); }
+  body {
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { font-family: var(--font-serif); font-weight: 600; line-height: 1.25; text-wrap: balance; }
+  table, .tabular { font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .on-navy :focus-visible { outline-color: #fff; }
+  button:not(:disabled), [role="button"], select, summary { cursor: pointer; }
+}
+
+/* Motion only answers a user action: overlays enter in 160ms. */
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes slide-in-right { from { transform: translateX(24px); opacity: 0; } }
+@keyframes slide-in-left { from { transform: translateX(-100%); } }
+.anim-fade[data-state="open"] { animation: fade-in 160ms ease-out; }
+.anim-pop[data-state="open"], .anim-pop[data-state="delayed-open"] { animation: pop-in 160ms ease-out; }
+.anim-right[data-state="open"] { animation: slide-in-right 180ms ease-out; }
+.anim-left[data-state="open"] { animation: slide-in-left 180ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
