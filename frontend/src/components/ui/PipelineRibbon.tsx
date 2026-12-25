@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
+import { CountUp } from "./CountUp";
 
 export interface RibbonStage {
   key: string;
@@ -38,7 +39,8 @@ export function PipelineRibbon({ stages, animate = false, className }: {
           const body = (
             <>
               <span className="tabular block font-serif text-2xl font-semibold leading-tight">
-                {s.loading ? <span className="text-navy-muted" aria-label="Loading">…</span> : formatNumber(s.count)}
+                {s.loading ? <span className="text-navy-muted" aria-label="Loading">…</span>
+                  : typeof s.count === "number" ? <CountUp value={s.count} /> : formatNumber(s.count)}
               </span>
               <span className="block truncate text-[13px] text-navy-muted">{s.label}</span>
             </>
@@ -48,7 +50,7 @@ export function PipelineRibbon({ stages, animate = false, className }: {
             <li key={s.key}
               // Deepening navy to teal reads as progress through the funnel.
               style={{
-                backgroundColor: `color-mix(in srgb, var(--color-navy), var(--color-accent-strong) ${(i / Math.max(stages.length - 1, 1)) * 100}%)`,
+                backgroundColor: `color-mix(in srgb, var(--ribbon-from), var(--ribbon-to) ${(i / Math.max(stages.length - 1, 1)) * 100}%)`,
                 ["--shape" as string]: shape(first, i === stages.length - 1),
               }}
               className={cn("min-w-0 lg:flex-1 lg:[clip-path:var(--shape)]", !first && "lg:-ml-2.5")}

@@ -60,7 +60,11 @@ export default function Overview() {
       <Panel className="mt-6 max-w-3xl" flush
         title={remaining ? "Finish setting up" : "Setup complete"}
         description={remaining ? `${remaining} of ${setup.length} steps left` : "Your workspace is ready to send."}>
-        <ul>
+        <div role="progressbar" aria-label="Setup progress" aria-valuemin={0} aria-valuemax={setup.length} aria-valuenow={setup.length - remaining}
+          className="h-1.5 bg-line">
+          <div className="h-full bg-accent transition-[width] duration-700 ease-out" style={{ width: `${((setup.length - remaining) / setup.length) * 100}%` }} />
+        </div>
+        <ul className="stagger">
           {setup.map((s) => (
             <li key={s.title} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-5 py-3 last:border-0">
               {s.done

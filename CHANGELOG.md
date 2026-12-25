@@ -3,6 +3,9 @@
 API and database changes that others need to know about (blueprint 13.3).
 
 ## Unreleased
+- UI: dark theme, animated sign-in and sign-up, password checklist, page and data motion (off with reduced motion).
+- Behaviour: the funnel's Deals step counts leads that are on a deal or won, not deal records; a step larger than
+  the one before shows no conversion percentage.
 - API: new `GET /api/v1/workspaces/{id}/consents` (workspace consent register).
 - Behaviour: a workspace's `session_idle_minutes` now controls session expiry.
 - Behaviour: never-verified addresses are verified before the first campaign email.

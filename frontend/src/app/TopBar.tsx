@@ -1,10 +1,12 @@
-import { ChevronsUpDown, LogOut, Menu as MenuIcon, Plus, Search, UserRound, Check } from "lucide-react";
+import { ChevronsUpDown, LogOut, Menu as MenuIcon, Plus, Search, UserRound, Check, SunMoon } from "lucide-react";
 import { useNavigate } from "react-router";
 
 import { useSignOut, useUser } from "@/auth/session";
 import { useWorkspace } from "@/auth/workspace";
 import { Badge, Button, Menu, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { api, wsPath } from "@/lib/api";
+import { currentTheme, setTheme } from "@/lib/theme";
 import { humanize } from "@/lib/format";
 import { workspaceHref } from "./paths";
 import { Notifications } from "./Notifications";
@@ -17,7 +19,7 @@ function WorkspaceSwitcher() {
   return (
     <Menu align="start" trigger={
       <Button variant="ghost" className="min-w-0 shrink px-2" aria-label={`Workspace: ${ws.name}. Switch workspace`}>
-        <span className="truncate font-semibold">{ws.name}</span>
+        <span className="truncate font-semibold" title={ws.name}>{ws.name}</span>
         <Badge className="max-sm:hidden">{humanize(ws.current_user_role)}</Badge>
         <ChevronsUpDown aria-hidden />
       </Button>
@@ -60,6 +62,8 @@ export function TopBar() {
         <Button variant="ghost" size="icon" className="md:hidden" aria-label="Search" onClick={() => setPaletteOpen(true)}>
           <Search />
         </Button>
+        {/* On phones the workspace name needs the room, so the switch lives in the account menu. */}
+        <ThemeToggle className="max-sm:hidden" />
         <Notifications />
         <Menu trigger={
           <Button variant="ghost" size="icon" aria-label="Account menu">
@@ -75,6 +79,9 @@ export function TopBar() {
           <MenuSeparator />
           <MenuItem onSelect={() => void navigate(workspaceHref(ws.id, "settings/security"))}>
             <UserRound aria-hidden />Account security
+          </MenuItem>
+          <MenuItem className="sm:hidden" onSelect={() => setTheme(currentTheme() === "dark" ? "light" : "dark")}>
+            <SunMoon aria-hidden />Switch theme
           </MenuItem>
           <MenuItem onSelect={() => signOut.mutate()}><LogOut aria-hidden />Sign out</MenuItem>
         </Menu>

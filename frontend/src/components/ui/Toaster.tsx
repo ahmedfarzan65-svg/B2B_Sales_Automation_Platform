@@ -16,7 +16,7 @@ export function Toaster() {
     <T.Provider duration={6000} swipeDirection="right">
       {items.map((t) => (
         <T.Root key={t.id} onOpenChange={(open) => !open && dismiss(t.id)}
-          className="anim-right flex items-start gap-3 rounded-panel border border-line bg-surface p-3 shadow-overlay">
+          className="anim-toast flex items-start gap-3 rounded-panel border border-line bg-surface p-3 shadow-overlay">
           <span className="mt-0.5">{icons[t.tone]}</span>
           <div className="min-w-0 flex-1">
             <T.Title className="font-medium">{t.title}</T.Title>

@@ -1,7 +1,7 @@
 import * as D from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useEffect } from "react";
-import { Link, Outlet, useNavigation, useParams } from "react-router";
+import { Link, Outlet, useLocation, useNavigation, useParams } from "react-router";
 
 import { useWorkspaceQuery, WorkspaceContext } from "@/auth/workspace";
 import { Button, EmptyState, ErrorState, LoadingBlock } from "@/components/ui";
@@ -16,6 +16,8 @@ export function WorkspaceShell() {
   const { workspaceId = "" } = useParams();
   const query = useWorkspaceQuery(workspaceId);
   const loadingRoute = useNavigation().state === "loading";
+  // The section, not the full path: opening a record must not replay the entrance or reset the list beside it.
+  const section = useLocation().pathname.split("/")[3] ?? "";
   const { navOpen, setNavOpen } = useShell();
 
   useEffect(() => {
@@ -59,7 +61,9 @@ export function WorkspaceShell() {
           </p>
         )}
         <main id="content" className="mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <Outlet />
+          <div key={section} className="anim-rise">
+            <Outlet />
+          </div>
         </main>
       </div>
       <CommandPalette />

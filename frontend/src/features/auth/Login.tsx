@@ -9,8 +9,10 @@ import { safeNext } from "@/app/paths";
 import { meKey, useMe, type Me } from "@/auth/session";
 import { Button, FormError, TextField, toast } from "@/components/ui";
 import { api, errorMessage, isApiError, resetCsrf } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { applyApiError } from "@/lib/forms";
 import { AuthFrame, DevLink, linkClass } from "./AuthFrame";
+import { PasswordField } from "./PasswordField";
 import { email } from "./schemas";
 
 const schema = z.object({
@@ -69,7 +71,8 @@ export default function Login() {
       footer={needsOtp
         ? <Button variant="link" size="sm" className="px-0" onClick={() => { setNeedsOtp(false); form.setValue("otp", ""); }}>Use a different account</Button>
         : <>New here? <Link className={linkClass} to={`/register${next !== "/app" ? `?next=${encodeURIComponent(next)}` : ""}`}>Create an account</Link></>}>
-      <form noValidate className="flex flex-col gap-4" onSubmit={form.handleSubmit((v) => {
+      {/* A refused attempt shakes once; keyed by the count so it can shake again. */}
+      <form noValidate key={needsOtp ? "otp" : "login"} className={cn("flex flex-col gap-4", errors.root && (login.failureCount % 2 ? "anim-shake" : ""))} onSubmit={form.handleSubmit((v) => {
         form.clearErrors();
         if (needsOtp && !/^\d{6}$/.test(v.otp)) return form.setError("otp", { message: "Enter the 6 digit code." });
         login.mutate(v);
@@ -81,7 +84,7 @@ export default function Login() {
         ) : (
           <>
             <TextField label="Email" type="email" autoComplete="username" error={errors.email?.message} {...form.register("email")} />
-            <TextField label="Password" type="password" autoComplete="current-password" error={errors.password?.message} {...form.register("password")} />
+            <PasswordField autoComplete="current-password" error={errors.password?.message} {...form.register("password")} />
             <Link className={`${linkClass} -mt-2 self-start text-[13px]`} to="/forgot-password">Forgot your password?</Link>
           </>
         )}
