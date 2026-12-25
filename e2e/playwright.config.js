@@ -8,7 +8,7 @@ export default defineConfig({
   retries: 0,
   timeout: 15 * 60_000,
   expect: { timeout: 20_000 },
-  reporter: [["list"], ["html", { open: "never" }]],
+  reporter: [["list"], ["html", { open: "never" }], ...(process.env.CI ? [["github"]] : [])],
   use: {
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5173",
     channel: "msedge",
