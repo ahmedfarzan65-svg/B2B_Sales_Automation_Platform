@@ -3,7 +3,6 @@
 Workspace tables are protected by row level security, so anything workspace-scoped is read inside
 `workspace_context`, one workspace at a time.
 """
-from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Count, Min, Q
 from django.utils import timezone
@@ -82,11 +81,14 @@ def health():
         if q["outbox"]["oldest"] and workspace.status == "active":
             oldest = min(oldest or q["outbox"]["oldest"], q["outbox"]["oldest"])
     age = int((timezone.now() - oldest).total_seconds()) if oldest else 0
-    heartbeat = cache.get("worker:heartbeat")
+    heartbeat = services.last_heartbeat()
     alerts = (JobAlert.objects.filter(resolved_at=None).values("source").annotate(count=Count("id"))
               .order_by("-count"))
-    worker = "ok" if heartbeat else ("stalled" if age > 120 else "unknown")
-    return {"worker": {"status": worker, "last_heartbeat": heartbeat, "oldest_pending_seconds": age},
+    if heartbeat and (timezone.now() - heartbeat).total_seconds() < 300:
+        worker = "ok"
+    else:
+        worker = "stalled" if heartbeat or age > 120 else "unknown"
+    return {"worker": {"status": worker, "last_heartbeat": heartbeat.isoformat() if heartbeat else None, "oldest_pending_seconds": age},
             "queues": totals, "providers": {r["source"]: {"open_alerts": r["count"]} for r in alerts},
             "kill_switch": services.kill_switch_state()}
 

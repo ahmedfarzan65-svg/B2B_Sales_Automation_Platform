@@ -5,8 +5,6 @@ called inside that workspace's RLS context.
 """
 import logging
 
-from django.core.cache import cache
-from django.utils import timezone
 from django.utils.module_loading import autodiscover_modules
 
 from .db import workspace_context
@@ -48,7 +46,8 @@ def _run(jobs, outbox):
 
 
 def run_tick():
-    cache.set("worker:heartbeat", timezone.now().isoformat(), 300)
+    from apps.platform_admin.services import record_heartbeat
+    record_heartbeat()
     return _run(_tick, outbox=True)
 
 

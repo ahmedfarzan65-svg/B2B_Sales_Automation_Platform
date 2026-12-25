@@ -17,6 +17,12 @@ DISPOSABLE = frozenset("mailinator.com guerrillamail.com 10minutemail.com tempma
                        "trashmail.com sharklasers.com".split())
 
 
+def is_reserved_domain(domain):
+    """RFC 2606 names that can never belong to a real recipient."""
+    return domain.endswith((".example", ".test")) or any(
+        domain == d or domain.endswith("." + d) for d in ("example.com", "example.net", "example.org"))
+
+
 def _lookup(domain):
     """True = accepts mail, False = cannot, None = could not tell."""
     resolver = dns.resolver.Resolver()
@@ -54,7 +60,7 @@ def verify_email(email):
     local, _, domain = email.partition("@")
     if not _SYNTAX.match(email) or ".." in email or local.startswith(".") or local.endswith("."):
         return "invalid", "syntax"
-    if domain.endswith((".example", ".test")):
+    if is_reserved_domain(domain):
         # Reserved names can never receive mail; they only occur in sandbox and demo data.
         return ("invalid", "reserved domain") if settings.EMAIL_LIVE_SENDING else ("valid", "sandbox domain")
     if domain.endswith((".invalid", ".localhost")):
