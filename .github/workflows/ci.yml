@@ -1,0 +1,39 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: ci }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    env:
+      DJANGO_SECRET_KEY: ci-only-secret-key-not-used-anywhere-else-000000
+      ENCRYPTION_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+      DATABASE_URL: postgresql://pf_app:ci@127.0.0.1:5432/prospectflow
+      MIGRATION_DATABASE_URL: postgresql://pf_owner:ci@127.0.0.1:5432/prospectflow
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: roles
+        run: |
+          PGPASSWORD=ci psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE pf_owner LOGIN CREATEDB PASSWORD 'ci'" \
+            -c "CREATE ROLE pf_app LOGIN PASSWORD 'ci'" \
+            -c "CREATE DATABASE prospectflow OWNER pf_owner"
+      - run: pip install -r backend/requirements.txt pytest pytest-django
+      - run: python manage.py makemigrations --check --dry-run && python -m pytest -q
+        working-directory: backend
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm run lint && npm run typecheck && npm test && npm run build

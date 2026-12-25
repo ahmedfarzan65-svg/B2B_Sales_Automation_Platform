@@ -1,0 +1,17 @@
+django
+djangorestframework
+drf-spectacular
+psycopg[binary]
+celery
+redis
+cryptography
+argon2-cffi
+requests
+beautifulsoup4
+dnspython
+pyotp
+openpyxl
+gunicorn
+whitenoise
+prometheus-client
+sentry-sdk
