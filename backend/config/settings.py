@@ -66,14 +66,22 @@ def _database(url):
         "HOST": u.hostname,
         "PORT": str(u.port or 5432),
         "ATOMIC_REQUESTS": True,  # RLS context is transaction-local
-        "CONN_MAX_AGE": 60,
         "CONN_HEALTH_CHECKS": True,
     }
+
+
+def _pooled(database):
+    """A bounded pool per process: a burst of requests waits for a connection instead of exhausting
+    PostgreSQL. Persistent per-thread connections (CONN_MAX_AGE) leak under thread-per-request servers."""
+    database["OPTIONS"] = {"pool": {"min_size": 1, "max_size": int(env("DB_POOL_MAX", 10)), "timeout": 20}}
+    return database
 
 
 # Migrations and tests run as the schema owner; the running app uses the restricted role.
 _MIGRATING = TESTING or any(c in sys.argv for c in ("migrate", "makemigrations", "showmigrations"))
 DATABASES = {"default": _database(os.environ["MIGRATION_DATABASE_URL" if _MIGRATING else "DATABASE_URL"])}
+if not _MIGRATING:
+    _pooled(DATABASES["default"])
 # Separate suffixes let several test runs share one PostgreSQL server.
 DATABASES["default"]["TEST"] = {"NAME": "test_pf_" + env("TEST_DB_SUFFIX", "main")}
 
@@ -197,6 +205,9 @@ LOGGING = {
         "worker": {"handlers": ["worker"], "level": "INFO"},
     },
 }
+
+# Daily DNS blocklist lookups of sending domains; never from the test suite.
+DNSBL_MONITORING = env("DNSBL_MONITORING", "1") == "1" and not TESTING
 
 if env("SENTRY_DSN") and not TESTING:
     import sentry_sdk
