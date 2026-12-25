@@ -93,7 +93,7 @@ describe("kill switch", () => {
     show(<KillSwitch />);
     await userEvent.click(await screen.findByRole("button", { name: "Turn on kill switch" }));
     const confirm = screen.getByRole("button", { name: "Stop everything" });
-    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAttribute("aria-disabled", "true");
     await userEvent.type(screen.getByLabelText(/to confirm/), "STOP ALL SENDING");
     await userEvent.type(screen.getByLabelText("Reason"), "Abuse spike");
     await userEvent.click(confirm);

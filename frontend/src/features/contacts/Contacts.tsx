@@ -3,6 +3,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Copy, Plus, Upload } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 
+import { NameCell } from "@/components/ui/NameCell";
 import { useWorkspace } from "@/auth/workspace";
 import { Button, DataTable, PageHeader, useTableState } from "@/components/ui";
 import { api, wsPath } from "@/lib/api";
@@ -25,7 +26,7 @@ export default function Contacts() {
   });
   const columns: ColumnDef<Contact>[] = [
     { id: "name", header: "Name", enableHiding: false, meta: { sortKey: "last_name" }, cell: ({ row }) =>
-      <Link to={`${base}/contacts/${row.original.id}`} onClick={(e) => e.stopPropagation()} className="font-medium text-accent hover:underline">{personName(row.original)}</Link> },
+      <NameCell name={personName(row.original)}><Link to={`${base}/contacts/${row.original.id}`} onClick={(e) => e.stopPropagation()} className="font-medium text-accent hover:underline">{personName(row.original)}</Link></NameCell> },
     { id: "company", header: "Company", cell: ({ row }) => row.original.company?.name ?? "–" },
     { id: "title", header: "Job title", cell: ({ row }) => row.original.job_title || "–" },
     { id: "email", header: "Email", meta: { sortKey: "email" }, cell: ({ row }) => row.original.email ?? "–" },

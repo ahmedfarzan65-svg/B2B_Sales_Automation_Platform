@@ -143,7 +143,7 @@ function Wizard({ existing }: { existing?: CampaignDetail }) {
             <button type="button" disabled={i > stage} aria-current={i === stage ? "step" : undefined} onClick={() => setStage(i)}
               className={cn("flex items-center gap-2", i === stage ? "font-medium" : "text-muted")}>
               <span className={cn("grid size-6 place-items-center rounded-full border text-xs",
-                i < stage ? "border-accent bg-accent text-white" : i === stage ? "border-accent text-accent" : "border-line-strong")}>
+                i < stage ? "border-accent bg-accent text-on-accent" : i === stage ? "border-accent text-accent" : "border-line-strong")}>
                 {i < stage ? <Check className="size-3.5" aria-hidden /> : i + 1}
               </span>
               {s}
@@ -250,7 +250,7 @@ function Wizard({ existing }: { existing?: CampaignDetail }) {
                     return (
                       <button key={d} type="button" aria-pressed={on}
                         onClick={() => patch({ send_window: { ...draft.send_window, days: on ? draft.send_window.days.filter((x) => x !== i) : [...draft.send_window.days, i].sort() } })}
-                        className={cn("h-9 w-12 rounded-control border", on ? "border-accent bg-accent text-white" : "border-line-strong bg-surface")}>{d}</button>
+                        className={cn("h-9 w-12 rounded-control border", on ? "border-accent bg-accent text-on-accent" : "border-line-strong bg-surface")}>{d}</button>
                     );
                   })}
                 </div>

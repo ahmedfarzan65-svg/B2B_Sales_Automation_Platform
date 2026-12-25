@@ -3,6 +3,7 @@
 API and database changes that others need to know about (blueprint 13.3).
 
 ## Unreleased
+- UI: moved to Meta's Astryx design system (shell, buttons, badges, cards, avatars) with seven selectable themes.
 - UI: dark theme, animated sign-in and sign-up, password checklist, page and data motion (off with reduced motion).
 - Behaviour: the funnel's Deals step counts leads that are on a deal or won, not deal records; a step larger than
   the one before shows no conversion percentage.

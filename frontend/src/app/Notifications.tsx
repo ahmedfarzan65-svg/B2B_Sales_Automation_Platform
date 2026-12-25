@@ -45,7 +45,7 @@ export function Notifications() {
           aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}>
           <Bell />
           {unread > 0 && (
-            <span aria-hidden className="tabular absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-accent px-1 text-[10px] leading-4 text-white">
+            <span aria-hidden className="tabular absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-accent px-1 text-[10px] leading-4 text-on-accent">
               {unread > 99 ? "99+" : unread}
             </span>
           )}

@@ -35,7 +35,7 @@ describe("ConfirmDialog", () => {
     const onConfirm = vi.fn().mockRejectedValue(new Error("Nope"));
     render(<ConfirmDialog open title="Delete Acme?" consequence="Gone." confirmLabel="Delete" typeToConfirm="Acme" onConfirm={onConfirm} />);
     const confirm = screen.getByRole("button", { name: "Delete" });
-    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAttribute("aria-disabled", "true");
     await userEvent.type(screen.getByRole("textbox"), "Acme");
     await userEvent.click(confirm);
     expect(onConfirm).toHaveBeenCalledOnce();
@@ -63,9 +63,9 @@ describe("DataTable", () => {
   it("sorts and pages through URL state", async () => {
     show({ meta: { page: 1, page_size: 50, total: 120, pages: 3 } });
     await userEvent.click(screen.getByRole("button", { name: "Name" }));
-    expect(screen.getByRole("status").textContent).toContain('"ordering":"name"');
+    expect(screen.getByText(/"ordering":"name"/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Next page" }));
-    expect(screen.getByRole("status").textContent).toContain('"page":2');
+    expect(screen.getByText(/"page":2/)).toBeInTheDocument();
   });
 
   it("separates empty from filtered-out and error", () => {

@@ -18,7 +18,7 @@ export function AuthFrame({ title, intro, children, footer }: {
       <aside className="on-navy flex flex-col justify-between gap-8 bg-navy px-6 py-4 text-white lg:p-12">
         <Brand />
         <div className="hidden lg:block">
-          <p className="anim-rise max-w-sm font-serif text-[28px] font-semibold leading-snug">
+          <p className="anim-rise max-w-sm text-white font-serif text-[28px] font-semibold leading-snug">
             One line from your ideal customer to a signed deal.
           </p>
           <div className="mt-8"><FlowScene /></div>

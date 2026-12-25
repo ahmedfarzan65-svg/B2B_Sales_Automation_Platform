@@ -82,6 +82,13 @@ Method: each licence file was fetched from `https://raw.githubusercontent.com/<o
 - Reuse: BarChart, LineChart, ComposedChart, Tooltip, accessibility layer
 - Why suitable: Analytics and deliverability charts
 
+### Astryx (adopted 2026-12-25 at the owner's request)
+- URL: https://github.com/meta/astryx
+- Licence: MIT. Verified 2026-12-25 from the GitHub repository licence field and the npm package metadata (version 0.7.35, published by the Astryx team accounts). The project calls itself Beta, so versions are pinned.
+- Reuse: AppShell, SideNav, MobileNav, Button, Badge, Card, Avatar, ProgressBar, Skeleton and the seven themes. Forms, dialogs, menus, tabs and data tables stay on native/Radix controls styled with Astryx tokens.
+- Themes: Neutral (default), Stone, Matcha, Butter, Chocolate, Y2k and Gothic, picked in the top bar. This replaces the palette and type choices in section B.
+- Dev-only advisory: `npm audit` reports 4 high findings in the CLI's `linkedom` dependency; `npm audit --omit=dev` is clean.
+
 ### Motion
 - URL: https://github.com/motiondivision/motion
 - Stack: TypeScript, React

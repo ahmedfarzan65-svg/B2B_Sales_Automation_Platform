@@ -65,7 +65,7 @@ export function DailyChart({ daily, compact }: { daily: Daily[]; compact?: boole
                 <CartesianGrid {...chartGrid} />
                 <XAxis dataKey="date" {...chartAxis} tickFormatter={(v: string) => v.slice(5)} minTickGap={24} />
                 <YAxis {...chartAxis} axisLine={false} allowDecimals={false} />
-                <Tooltip {...chartTooltip} cursor={{ fill: "var(--color-accent-soft)" }} labelFormatter={(v) => formatDate(String(v))} />
+                <Tooltip {...chartTooltip} cursor={{ fill: "var(--color-accent-muted)" }} labelFormatter={(v) => formatDate(String(v))} />
                 <Bar dataKey={key} name={label} fill="var(--color-accent)" radius={[4, 4, 0, 0]} isAnimationActive={motionAllowed()} animationDuration={700} />
               </BarChart>
             </ResponsiveContainer>
