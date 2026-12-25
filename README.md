@@ -8,6 +8,8 @@ sort replies and move deals to close. Multi-tenant, with PostgreSQL row level se
 Needs Python (any recent version, to bootstrap `uv`) and Node 22. PostgreSQL is downloaded as an npm package,
 so no database install or Docker is required.
 
+Double-click `setup.bat` once, then `run.bat` whenever you want the app. The same steps from a terminal:
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1   # once
 powershell -ExecutionPolicy Bypass -File scripts\start.ps1   # database, API, worker, web
