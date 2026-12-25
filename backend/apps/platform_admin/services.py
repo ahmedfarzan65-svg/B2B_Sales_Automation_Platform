@@ -49,8 +49,11 @@ def feature_enabled(workspace, key, default=True):
 
 
 def alert(workspace_id, source, message):
+    """One open alert per identical failure: a broken provider must not flood the console."""
     with platform_context():
-        return JobAlert.objects.create(workspace_id=workspace_id, source=source, message=message[:500])
+        row = JobAlert.objects.filter(workspace_id=workspace_id, source=source, message=message[:500],
+                                      resolved_at__isnull=True).first()
+        return row or JobAlert.objects.create(workspace_id=workspace_id, source=source, message=message[:500])
 
 
 def is_staff(user):

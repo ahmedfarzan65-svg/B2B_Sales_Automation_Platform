@@ -12,6 +12,7 @@ from datetime import timedelta
 import requests
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from shared.db import workspace_context
@@ -43,6 +44,24 @@ def consents(ws, contact_id):
              "source": rows[c].source if c in rows else "",
              "captured_at": rows[c].captured_at if c in rows else None,
              "revoked_at": rows[c].revoked_at if c in rows else None} for c in CHANNELS]
+
+
+CONSENT_ORDERING = ("captured_at", "-captured_at", "channel", "-channel")
+
+
+def consent_list(ws, filters=None):
+    """Every recorded consent decision in the workspace, newest first (FR-CHN-01, FR-CMP-05)."""
+    f = filters or {}
+    qs = ContactChannelConsent.objects.filter(workspace_id=ws.id).select_related("contact")
+    if f.get("channel"):
+        qs = qs.filter(channel=f["channel"])
+    if f.get("status"):
+        qs = qs.filter(consent_status=f["status"])
+    for word in str(f.get("q") or "").split()[:5]:
+        qs = qs.filter(Q(contact__email__icontains=word) | Q(contact__first_name__icontains=word)
+                       | Q(contact__last_name__icontains=word) | Q(source__icontains=word))
+    ordering = f.get("ordering")
+    return qs.order_by(ordering if ordering in CONSENT_ORDERING else "-captured_at", "id")
 
 
 @transaction.atomic

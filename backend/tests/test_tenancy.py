@@ -77,3 +77,40 @@ def test_audit_written(owner):
     owner.post("members/invitations", {"email": "z@example.test", "role": "member"})
     actions = [e["action"] for e in owner.get("audit").json()["data"]]
     assert "member.invited" in actions and "workspace.created" in actions
+
+
+def test_user_changes_are_audited(owner):
+    """FR-WS-06 / FR-CMP-09: edits and deletions made through the API leave an audit event."""
+    from apps.audit.models import AuditEvent
+
+    task = owner.post("tasks", {"title": "Call back", "due_at": "2027-01-05T10:00:00Z"}).json()["data"]
+    owner.patch(f"tasks/{task['id']}", {"title": "Call back today"})
+    owner.delete(f"tasks/{task['id']}")
+    pipeline = owner.post("pipelines", {"name": "Partners"}).json()["data"]
+    owner.patch(f"pipelines/{pipeline['id']}", {"name": "Partner pipeline"})
+    owner.patch(f"stages/{pipeline['stages'][0]['id']}", {"name": "First touch"})
+    doc = owner.post("strategist/knowledge", {"title": "Pricing", "body": "Per seat, billed yearly."}).json()["data"]
+    owner.delete(f"strategist/knowledge/{doc['id']}")
+    with owner.ctx():
+        actions = set(AuditEvent.objects.filter(workspace_id=owner.workspace.id).values_list("action", flat=True))
+    assert {"task.created", "task.updated", "task.deleted", "pipeline.updated", "stage.updated",
+            "knowledge.created", "knowledge.deleted"} <= actions
+
+
+def test_outbox_event_rolls_back_with_its_change(owner):
+    """NFR-REL-03: the event and the change commit together or not at all."""
+    from django.db import transaction
+
+    from shared import outbox
+    from shared.models import OutboxEvent
+
+    with owner.ctx():
+        before = OutboxEvent.objects.count()
+        with pytest.raises(RuntimeError), transaction.atomic():
+            owner.workspace.name = "Renamed"
+            owner.workspace.save(update_fields=["name"])
+            outbox.emit(owner.workspace.id, "workspace.renamed", owner.workspace, {})
+            raise RuntimeError("crash before commit")
+        assert OutboxEvent.objects.count() == before
+        owner.workspace.refresh_from_db()
+        assert owner.workspace.name != "Renamed"

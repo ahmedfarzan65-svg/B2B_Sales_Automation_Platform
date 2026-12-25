@@ -4,6 +4,7 @@ import json
 import logging
 import uuid
 from datetime import timedelta
+from pathlib import Path
 
 from django.db import transaction
 from django.db.models import Q
@@ -70,6 +71,24 @@ def classify(ws, subject, body, auto_submitted=False):
         return label, confidence, "local-rules"  # an explicit opt-out always wins
     name = "local-rules" if result.provider == "local" else f"{result.provider}:{result.model}"
     return model_label, model_confidence, name[:80]
+
+
+def labelled_replies():
+    """Versioned hand-labelled replies used by the classifier test and the RQ4 script."""
+    return json.loads((Path(__file__).parent / "fixtures" / "reply_labels.json").read_text(encoding="utf-8"))
+
+
+def evaluate_classifier():
+    """RQ4: accuracy and review rate of the offline classifier on the labelled fixture."""
+    fixture = labelled_replies()
+    results = [(row["label"], *rules.local("", row["text"])) for row in fixture["rows"]]
+    total = len(results)
+    certain = [(want, got) for want, got, confidence in results if confidence >= AUTO_THRESHOLD]
+    return {"fixture_version": fixture["version"], "replies": total,
+            "accuracy": round(sum(want == got for want, got, _ in results) / total, 4),
+            "auto_actioned": len(certain),
+            "auto_accuracy": round(sum(w == g for w, g in certain) / len(certain), 4) if certain else None,
+            "sent_to_review": total - len(certain), "threshold": AUTO_THRESHOLD}
 
 
 def _thread_for(ws, mailbox, parsed, job, contact):

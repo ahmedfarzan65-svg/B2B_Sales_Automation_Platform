@@ -120,13 +120,19 @@ class ListItems(_Base):
     def post(self, request, workspace_id, list_id):
         obj = services.require(request.workspace, list_id)
         ids = _data(ItemsIn, request)["lead_ids"]
-        return Response({"added": services.add_leads(request.workspace, obj, ids)})
+        with transaction.atomic():
+            added = services.add_leads(request.workspace, obj, ids)
+            record(request.workspace, request.user, "list.leads_added", obj, {"count": added}, request)
+        return Response({"added": added})
 
     @extend_schema(request=ItemsIn)
     def delete(self, request, workspace_id, list_id):
         obj = services.require(request.workspace, list_id)
         ids = _data(ItemsIn, request)["lead_ids"]
-        return Response({"removed": services.remove_leads(request.workspace, obj, ids)})
+        with transaction.atomic():
+            removed = services.remove_leads(request.workspace, obj, ids)
+            record(request.workspace, request.user, "list.leads_removed", obj, {"count": removed}, request)
+        return Response({"removed": removed})
 
 
 class ListBulkActions(_Base):

@@ -296,6 +296,22 @@ def test_columns_and_grid(owner, member, viewer, outsider, monkeypatch):
     assert owner.delete(f"enrichment/columns/{made['formula']}").status_code == 204
 
 
+def test_research_command_covers_all_four_questions(db):
+    """NFR-DEP-02: the same seed gives the same report."""
+    import io
+    import json as jsonlib
+
+    from django.core.management import call_command
+
+    runs = []
+    for _ in range(2):
+        out = io.StringIO()
+        call_command("evaluate_research", "--seed", "3", "--candidates", "40", "--records", "200", stdout=out)
+        runs.append(jsonlib.loads(out.getvalue()))
+    assert runs[0] == runs[1]
+    assert {"rq1_icp_ranking", "rq2_enrichment_order", "rq3_lead_scoring", "rq4_reply_classification"} <= set(runs[0])
+
+
 def test_research_is_reproducible_and_beats_random(tmp_path):
     assert evaluate_ranking() == evaluate_ranking()
     ranking = evaluate_ranking()

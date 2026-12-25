@@ -1,7 +1,9 @@
 """Strategist API (blueprint 7.2: runs, approvals, actions/undo)."""
+from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 
+from apps.audit.services import record
 from shared.api import WorkspaceAPIView, page
 from shared.errors import NotFound, RuleFailed
 from shared.ratelimit import hit
@@ -130,6 +132,7 @@ class Documents(Base):
         if KnowledgeDocument.objects.filter(workspace_id=request.workspace.id).count() >= rag.MAX_DOCUMENTS:
             raise RuleFailed("The knowledge base is full.")
         doc = rag.save_document(request.workspace, **self.data(s.DocumentIn))
+        record(request.workspace, request.user, "knowledge.created", doc, {"title": doc.title}, request)
         return Response(s.DocumentSerializer(doc).data, status=201)
 
 
@@ -151,10 +154,14 @@ class DocumentDetail(Base):
         d = self.data(s.DocumentIn, partial=True)
         doc = rag.save_document(request.workspace, title=d.get("title", doc.title), body=d.get("body", doc.body),
                                 document=doc)
+        record(request.workspace, request.user, "knowledge.updated", doc, {"fields": sorted(d)}, request)
         return Response(s.DocumentSerializer(doc).data)
 
     def delete(self, request, workspace_id, document_id):
-        self.doc(document_id).delete()
+        with transaction.atomic():
+            doc = self.doc(document_id)
+            record(request.workspace, request.user, "knowledge.deleted", doc, {"title": doc.title}, request)
+            doc.delete()
         return Response(status=204)
 
 

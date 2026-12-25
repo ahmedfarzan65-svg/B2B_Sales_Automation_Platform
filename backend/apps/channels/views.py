@@ -12,7 +12,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from shared.api import WorkspaceAPIView
+from apps.audit.services import record
+from shared.api import WorkspaceAPIView, page
 from shared.db import workspace_context
 from shared.errors import Forbidden
 from shared.ratelimit import client_ip, hit
@@ -69,6 +70,29 @@ class Consent(Base):
         return Response(services.consents(request.workspace, contact_id))
 
 
+class ConsentOut(serializers.Serializer):
+    id = serializers.UUIDField()
+    contact_id = serializers.UUIDField()
+    contact_name = serializers.SerializerMethodField()
+    contact_email = serializers.EmailField(source="contact.email", allow_null=True)
+    channel = serializers.CharField()
+    status = serializers.CharField(source="consent_status")
+    source = serializers.CharField()
+    captured_at = serializers.DateTimeField()
+    revoked_at = serializers.DateTimeField(allow_null=True)
+
+    def get_contact_name(self, obj) -> str:
+        return f"{obj.contact.first_name} {obj.contact.last_name}".strip()
+
+
+class ConsentList(Base):
+    """Workspace-wide consent register (FR-CHN-01, FR-CMP-05)."""
+
+    @extend_schema(responses=ConsentOut(many=True))
+    def get(self, request, workspace_id):
+        return page(self, services.consent_list(request.workspace, request.query_params.dict()), ConsentOut)
+
+
 class ChannelLog(Base):
     def get(self, request, workspace_id, contact_id):
         services.require_contact(request.workspace, contact_id)
@@ -96,6 +120,7 @@ class ChannelTasks(Base):
         services.require_contact(request.workspace, d["contact_id"])
         task = create_task(request.workspace, title=d["title"], kind=d["channel"], contact_id=d["contact_id"],
                            assignee_id=request.user.id, due_at=d.get("due_at"), notes=d["notes"])
+        record(request.workspace, request.user, "task.created", task, {"kind": d["channel"]}, request)
         return Response({"task_id": str(task.id), "kind": d["channel"], "title": d["title"]}, status=201)
 
 
@@ -109,6 +134,8 @@ class ChannelNote(Base):
         services.require_contact(request.workspace, d["contact_id"])
         log_activity(request.workspace.id, "contact", d["contact_id"], f"{d['channel']}.note", d["note"][:200],
                      {"note": d["note"]}, actor=request.user)
+        record(request.workspace, request.user, "channel.note_added",
+               metadata={"contact_id": str(d["contact_id"]), "channel": d["channel"]}, request=request)
         return Response({"saved": True}, status=201)
 
 

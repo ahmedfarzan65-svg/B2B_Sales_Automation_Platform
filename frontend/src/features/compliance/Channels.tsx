@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 
 import { useCan, useWorkspace } from "@/auth/workspace";
 import {
-  Badge, Button, ConfirmDialog, Dialog, EmptyState, ErrorState, FormError, LoadingBlock, PageHeader, Panel, SelectField, TextareaField, TextField, toast,
+  Badge, Button, ConfirmDialog, DataTable, Dialog, EmptyState, ErrorState, FormError, LoadingBlock, PageHeader, Panel, SelectField, TextareaField, TextField, toast, useTableState,
 } from "@/components/ui";
 import { api, errorMessage, wsPath } from "@/lib/api";
 import { formatDateTime, humanize } from "@/lib/format";
@@ -15,7 +16,7 @@ interface LogRow { channel: string; direction: string; status: string; summary: 
 
 export default function Channels() {
   const ws = useWorkspace();
-  const [search] = useSearchParams();
+  const [search, setSearch] = useSearchParams();
   const [contact, setContact] = useState<PickContact | null>(null);
   const preset = search.get("contact");
   const fromLink = useQuery({
@@ -28,10 +29,51 @@ export default function Channels() {
     <>
       <PageHeader title="Channels and consent" description="Who may be contacted how. SMS needs recorded consent; LinkedIn and calls stay manual tasks." />
       <div className="mb-6 max-w-xl"><ContactPicker value={selected} onChange={setContact} /></div>
-      {selected ? <ContactChannels key={selected.id} contact={selected} /> : (
-        <Panel><EmptyState className="p-0" title="Choose a contact" description="Search above to see consent, send an SMS or log activity." /></Panel>
+      {selected ? (
+        <>
+          <Button className="mb-4" variant="ghost" size="sm" onClick={() => { setContact(null); setSearch((p) => { p.delete("contact"); return p; }); }}>All consent records</Button>
+          <ContactChannels key={selected.id} contact={selected} />
+        </>
+      ) : (
+        <ConsentRegister onOpen={(id) => setSearch((p) => { p.set("contact", id); return p; })} />
       )}
     </>
+  );
+}
+
+interface ConsentRecord { id: string; contact_id: string; contact_name: string; contact_email: string | null; channel: Consent["channel"]; status: Exclude<Consent["status"], "unknown">; source: string; captured_at: string; revoked_at: string | null }
+
+const CHANNEL_LABEL = { email: "Email", sms: "SMS", linkedin: "LinkedIn", call: "Call" } as const;
+
+/** Every recorded decision in the workspace; opening a row shows that contact. */
+function ConsentRegister({ onOpen }: { onOpen: (contactId: string) => void }) {
+  const ws = useWorkspace();
+  const table = useTableState({ filterKeys: ["channel", "status"], defaultOrdering: "-captured_at" });
+  const query = useQuery({
+    queryKey: ["ws", ws.id, "consents", table.params],
+    queryFn: ({ signal }) => api.list<ConsentRecord>(wsPath(ws.id, "consents"), table.params, signal),
+    placeholderData: keepPreviousData,
+  });
+  const columns: ColumnDef<ConsentRecord>[] = [
+    { id: "contact", header: "Contact", enableHiding: false, cell: ({ row: { original: r } }) => (
+      <button type="button" className="text-left font-medium text-accent underline-offset-2 hover:underline" onClick={() => onOpen(r.contact_id)}>
+        {r.contact_name || r.contact_email || "Unnamed contact"}
+      </button>
+    ) },
+    { id: "email", header: "Email", cell: ({ row }) => row.original.contact_email ?? "" },
+    { id: "channel", header: "Channel", meta: { sortKey: "channel" }, cell: ({ row }) => CHANNEL_LABEL[row.original.channel] },
+    { id: "status", header: "Status", cell: ({ row }) => <Badge tone={row.original.status === "granted" ? "success" : "danger"}>{humanize(row.original.status)}</Badge> },
+    { id: "source", header: "Source", cell: ({ row }) => row.original.source },
+    { id: "captured", header: "Recorded", meta: { sortKey: "captured_at" }, cell: ({ row }) => formatDateTime(row.original.captured_at) },
+  ];
+  return (
+    <DataTable label="Consent records" columns={columns} rows={query.data?.data} meta={query.data?.meta} state={table} getRowId={(r) => r.id}
+      loading={query.isPending} fetching={query.isFetching} error={query.error} onRetry={() => void query.refetch()} searchPlaceholder="Search name, email or source"
+      filters={[
+        { key: "channel", label: "Channel", options: Object.entries(CHANNEL_LABEL).map(([value, label]) => ({ value, label })) },
+        { key: "status", label: "Status", options: ["granted", "denied", "revoked"].map((value) => ({ value, label: humanize(value) })) },
+      ]}
+      empty={{ title: "No consent recorded", description: "Search for a contact above to record consent." }} />
   );
 }
 
@@ -42,7 +84,7 @@ function ContactChannels({ contact }: { contact: PickContact }) {
   const logKey = ["ws", ws.id, "channel-log", contact.id];
   const consent = useQuery({ queryKey: consentKey, queryFn: ({ signal }) => api.get<Consent[]>(wsPath(ws.id, `contacts/${contact.id}/consent`), undefined, signal) });
   const log = useQuery({ queryKey: logKey, queryFn: ({ signal }) => api.get<LogRow[]>(wsPath(ws.id, `contacts/${contact.id}/channel-log`), undefined, signal) });
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: consentKey }), qc.invalidateQueries({ queryKey: logKey })]);
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: consentKey }), qc.invalidateQueries({ queryKey: logKey }), qc.invalidateQueries({ queryKey: ["ws", ws.id, "consents"] })]);
   const smsConsent = consent.data?.find((c) => c.channel === "sms")?.status === "granted";
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">

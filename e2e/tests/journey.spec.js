@@ -243,10 +243,23 @@ test("open analytics", async () => {
   await page.waitForLoadState("networkidle");
 });
 
+for (const [width, height] of [[1280, 720], [1440, 900]]) {
+  test(`main views have no horizontal overflow at ${width}px`, async () => {
+    await page.setViewportSize({ width, height });
+    for (const path of ["overview", "companies", "contacts", "leads", "campaigns", "inbox", "pipeline", "analytics",
+      "settings/channels"]) {
+      await page.goto(`${base}/${path}`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      expect.soft(await horizontalOverflow(page), `horizontal overflow on ${path}`).toEqual([]);
+    }
+  });
+}
+
 test("key pages have no horizontal overflow at 375px", async () => {
   await page.setViewportSize({ width: 375, height: 812 });
   const paths = ["overview", "icps", "companies", "contacts", "leads", "lists", "import", "enrichment", "campaigns",
-    "inbox", "pipeline", "tasks", "analytics", "settings/mailboxes", "settings/workspace", "settings/members"];
+    "inbox", "pipeline", "tasks", "analytics", "settings/mailboxes", "settings/workspace", "settings/members", "settings/channels"];
   const check = async (path) => {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

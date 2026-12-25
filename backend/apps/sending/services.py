@@ -329,6 +329,9 @@ def _finish_failed(ws, job, error):
         return
     job.status, job.block_reason = "failed", error.code[:80]
     job.save(update_fields=["status", "block_reason"])
+    if not error.bounce:  # a bounce is a recipient problem and is reported by deliverability
+        from apps.platform_admin.services import alert
+        alert(ws.id, "sending", f"Sends from mailbox {job.mailbox_id} are failing ({error.code[:80]}).")
     if error.bounce:
         record_event(ws, job, "hard_bounce", {"code": error.code})
     _job_done(ws, job)

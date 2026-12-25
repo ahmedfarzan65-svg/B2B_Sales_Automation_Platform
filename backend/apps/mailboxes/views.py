@@ -1,10 +1,12 @@
 """Mailbox and sending-domain endpoints (FR-MBX-01..09)."""
 from django.conf import settings
+from django.db import transaction
 from django.http import HttpResponseRedirect
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.audit.services import record
 from shared import permissions
 from shared.api import WorkspaceAPIView, page
 from shared.db import workspace_context
@@ -137,6 +139,10 @@ class DomainCheck(Base):
 
 class DomainDetail(Base):
     def delete(self, request, workspace_id, domain_id):
-        if not services.domains(request.workspace).filter(id=domain_id).delete()[0]:
-            raise NotFound()
+        with transaction.atomic():
+            row = services.domains(request.workspace).filter(id=domain_id).first()
+            if row is None:
+                raise NotFound()
+            record(request.workspace, request.user, "domain.deleted", row, {"domain": row.domain}, request)
+            row.delete()
         return Response(status=204)

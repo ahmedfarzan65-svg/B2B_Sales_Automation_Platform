@@ -150,3 +150,13 @@ def test_merge_contact_moves_crm_records_before_delete(owner):
         contact.delete()
         assert services.filter_deals(owner.workspace, {"contact_id": keep.id}).count() == 1
         assert services.notes(owner.workspace, "contact", keep.id).count() == 1
+
+
+def test_automated_tasks_still_get_an_owner_and_due_date(owner):
+    """FR-CRM-04."""
+    from apps.crm import services
+
+    with owner.ctx():
+        task = services.create_task(owner.workspace, title="Follow up")
+        assert task.assignee_id == owner.user.id
+        assert task.due_at is not None
