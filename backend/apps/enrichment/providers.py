@@ -13,6 +13,8 @@ import requests
 
 from apps.icp.services import extract_company_facts
 
+from .verification import is_reserved_domain
+
 FIELDS = ("verified_email", "phone", "job_title", "seniority", "linkedin_url", "company_size", "industry",
           "geography", "revenue_band", "tech_stack", "description")
 PAID = ("apollo", "hunter", "pdl")
@@ -172,7 +174,7 @@ class Sandbox(Adapter):
         if name == "verified_email":
             if not slug:
                 return None
-            return f"{slug}@{domain}" if domain.endswith((".example", ".test")) else f"{slug}@{domain}.example"
+            return f"{slug}@{domain}" if is_reserved_domain(domain) else f"{slug}@{domain}.example"
         if name == "phone":
             return f"+1 202 555 01{seed % 100:02d}"  # reserved fictional range
         if name == "linkedin_url":

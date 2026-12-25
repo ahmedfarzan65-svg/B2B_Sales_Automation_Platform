@@ -23,6 +23,19 @@ def set_kill_switch(active, reason, actor):
            metadata={"reason": reason}, actor_type="staff")
 
 
+HEARTBEAT = "worker_heartbeat"
+
+
+def record_heartbeat():
+    """Stored in the database so the web process can see the worker process."""
+    PlatformSetting.objects.update_or_create(key=HEARTBEAT, defaults={"value": {}})
+
+
+def last_heartbeat():
+    row = PlatformSetting.objects.filter(key=HEARTBEAT).first()
+    return row.updated_at if row else None
+
+
 def kill_switch_state():
     row = PlatformSetting.objects.filter(key=KILL).first()
     return row.value if row else {"active": False, "reason": ""}
