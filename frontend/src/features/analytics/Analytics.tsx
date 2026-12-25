@@ -32,7 +32,7 @@ function Loaded<T>({ query, children }: { query: ReturnType<typeof useAnalytics<
   return <>{children(query.data)}</>;
 }
 
-function ExportButton({ report, params }: { report: string; params?: Params }) {
+function ExportButton({ report, params, label = "Export CSV" }: { report: string; params?: Params; label?: string }) {
   const ws = useWorkspace();
   const [busy, setBusy] = useState(false);
   return (
@@ -45,7 +45,7 @@ function ExportButton({ report, params }: { report: string; params?: Params }) {
       } finally {
         setBusy(false);
       }
-    }}><Download />Export CSV</Button>
+    }}><Download />{label}</Button>
   );
 }
 
@@ -78,8 +78,8 @@ function CampaignsTab({ days, setDays }: { days: number; setDays: (d: string) =>
           {[7, 30, 90, 365].map((d) => <option key={d} value={d}>Last {d} days</option>)}
         </select>
         <span className="ml-auto flex gap-2">
-          <ExportButton report="campaigns" params={{ days }} />
-          <ExportButton report="daily" params={{ days }} />
+          <ExportButton report="campaigns" params={{ days }} label="Export by campaign" />
+          <ExportButton report="daily" params={{ days }} label="Export by day" />
         </span>
       </div>
       <Loaded query={query}>{(data) => (
