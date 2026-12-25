@@ -2,6 +2,7 @@
 (global routes) and/or `workspace_urlpatterns` (mounted under /workspaces/<uuid:workspace_id>/)."""
 from importlib import import_module
 from importlib.util import find_spec
+from os import environ
 
 from django.apps import apps
 from django.urls import include, path
@@ -10,7 +11,11 @@ from drf_spectacular.views import SpectacularAPIView
 from shared import ops
 
 global_patterns, workspace_patterns = [], []
+# Test-only filter so one module can be tested while another is mid-edit.
+only = environ.get("PF_URL_APPS")
 for config in apps.get_app_configs():
+    if only and config.label not in only.split(","):
+        continue
     if config.name.startswith("apps.") and find_spec(f"{config.name}.urls"):
         module = import_module(f"{config.name}.urls")
         global_patterns += getattr(module, "urlpatterns", [])

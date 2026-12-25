@@ -74,6 +74,8 @@ def _database(url):
 # Migrations and tests run as the schema owner; the running app uses the restricted role.
 _MIGRATING = TESTING or any(c in sys.argv for c in ("migrate", "makemigrations", "showmigrations"))
 DATABASES = {"default": _database(os.environ["MIGRATION_DATABASE_URL" if _MIGRATING else "DATABASE_URL"])}
+# Separate suffixes let several test runs share one PostgreSQL server.
+DATABASES["default"]["TEST"] = {"NAME": "test_pf_" + env("TEST_DB_SUFFIX", "main")}
 
 REDIS_URL = env("REDIS_URL")
 if REDIS_URL and not TESTING:
