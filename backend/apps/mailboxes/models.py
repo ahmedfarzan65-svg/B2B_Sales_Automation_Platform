@@ -20,6 +20,7 @@ class Mailbox(TenantModel):
     health_score = models.DecimalField(max_digits=5, decimal_places=2, default=100)
     throttle_factor = models.DecimalField(max_digits=3, decimal_places=2, default=1)
     smtp_config = models.JSONField(default=dict, blank=True)  # host, port, username, imap_host, imap_port
+    health_reset_at = models.DateTimeField(null=True)  # health is measured after the last manual resume
     last_synced_at = models.DateTimeField(null=True)
     sync_cursor = models.CharField(max_length=200, blank=True)
 
