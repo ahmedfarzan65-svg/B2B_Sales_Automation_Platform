@@ -16,3 +16,7 @@ test-results/
 backend/staticfiles/
 backend/var/
 .claude/
+# End-to-end test artifacts
+e2e/playwright-report/
+e2e/test-results/
+e2e/blob-report/

@@ -37,3 +37,53 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci && npm run lint && npm run typecheck && npm test && npm run build
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      db:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: ci }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    env:
+      DJANGO_SECRET_KEY: ci-only-secret-key-not-used-anywhere-else-000000
+      ENCRYPTION_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+      DATABASE_URL: postgresql://pf_app:ci@127.0.0.1:5432/prospectflow
+      MIGRATION_DATABASE_URL: postgresql://pf_owner:ci@127.0.0.1:5432/prospectflow
+      # Development mode: system mail goes to logs/mail/ and the simulate tool exists. Email stays sandboxed.
+      DJANGO_DEBUG: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: roles
+        run: |
+          PGPASSWORD=ci psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE pf_owner LOGIN CREATEDB PASSWORD 'ci'" \
+            -c "CREATE ROLE pf_app LOGIN PASSWORD 'ci'" \
+            -c "CREATE DATABASE prospectflow OWNER pf_owner"
+      - run: pip install -r backend/requirements.txt
+      - run: npm ci --prefix frontend && npm ci --prefix e2e
+      - run: npx playwright install --with-deps msedge
+        working-directory: e2e
+      - name: start API, worker and web app
+        run: |
+          mkdir -p logs
+          (cd backend && python manage.py migrate --noinput)
+          (cd backend && nohup python manage.py runserver 127.0.0.1:8000 --noreload > ../logs/api.log 2>&1 &)
+          (cd backend && nohup python manage.py run_worker > ../logs/worker-console.log 2>&1 &)
+          (cd frontend && nohup npm run dev > ../logs/vite.log 2>&1 &)
+          timeout 90 bash -c 'until curl -fs http://localhost:5173/api/v1/auth/csrf >/dev/null; do sleep 2; done'
+      - run: npm test
+        working-directory: e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+            logs/*.log
