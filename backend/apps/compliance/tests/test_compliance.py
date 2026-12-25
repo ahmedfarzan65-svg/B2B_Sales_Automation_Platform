@@ -137,3 +137,42 @@ def test_suppression_event_stops_campaigns(owner):
         job.refresh_from_db()
         job.enrollment.refresh_from_db()
         assert job.status == "cancelled" and job.enrollment.status == "unsubscribed"
+
+
+def _staff(actor, role):
+    from apps.platform_admin.models import PlatformStaffMembership
+    PlatformStaffMembership.objects.create(user=actor.user, staff_role=role)
+
+
+def test_global_address_suppression_is_staff_only_and_blocks_every_workspace(owner, outsider, make_actor):
+    admin, operator = make_actor("ada"), make_actor("opal")
+    _staff(admin, "admin")
+    _staff(operator, "operator")
+    url = "/api/v1/platform/suppressions"
+    body = {"email": "Never@Example.org"}
+    assert owner.client.post(url, body, format="json").status_code == 403
+    assert operator.client.post(url, body, format="json").status_code == 403
+    res = admin.client.post(url, body, format="json")
+    assert res.status_code == 201, res.json()
+    entry = res.json()["data"]
+    assert entry["email"] == "never@example.org" and entry["reason"] == "manual"
+    assert admin.client.post(url, body, format="json").json()["data"]["id"] == entry["id"]
+    listed = operator.client.get(url, {"q": "never"}).json()
+    assert listed["meta"]["total"] == 1
+    assert owner.client.get(url).status_code == 403
+    for actor in (owner, outsider):
+        with actor.ctx():
+            assert is_suppressed(actor.workspace.id, "never@example.org")
+        assert actor.get("suppressions").json()["meta"]["total"] == 0  # not copied into any workspace list
+    assert operator.client.delete(f"{url}/{entry['id']}").status_code == 403
+    assert admin.client.delete(f"{url}/{entry['id']}").status_code == 204
+    with owner.ctx():
+        assert not is_suppressed(owner.workspace.id, "never@example.org")
+
+
+def test_global_opt_outs_cannot_be_removed(make_actor):
+    from apps.compliance.services import suppress_globally
+    admin = make_actor("ada")
+    _staff(admin, "admin")
+    entry, _ = suppress_globally("gone@example.org", "complaint", "test")
+    assert admin.client.delete(f"/api/v1/platform/suppressions/{entry.id}").status_code == 422

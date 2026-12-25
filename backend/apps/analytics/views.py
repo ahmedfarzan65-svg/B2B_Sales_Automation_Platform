@@ -15,6 +15,7 @@ class Query(serializers.Serializer):
     days = serializers.IntegerField(min_value=1, max_value=365, default=30)
     by = serializers.ChoiceField(services.DIMENSIONS, default="mailbox")
     report = serializers.ChoiceField(services.REPORTS, default="campaigns")
+    other_cost = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0, default=0)
 
 
 class WidgetIn(serializers.Serializer):
@@ -56,6 +57,18 @@ class Breakdowns(Base):
     @extend_schema(parameters=[Query])
     def get(self, request, workspace_id):
         return Response(services.breakdown(request.workspace, self.params()["by"]))
+
+
+class Experiments(Base):
+    def get(self, request, workspace_id):
+        return Response(services.experiments(request.workspace))
+
+
+class UnitCosts(Base):
+    @extend_schema(parameters=[Query])
+    def get(self, request, workspace_id):
+        p = self.params()
+        return Response(services.unit_costs(request.workspace, p["days"], p["other_cost"]))
 
 
 class Export(Base):

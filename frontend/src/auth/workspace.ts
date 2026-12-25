@@ -53,6 +53,7 @@ export function useCan(permission?: string): boolean {
 
 const NEEDS: Record<string, string> = {
   "workspace.delete": "Only an owner can do this.",
+  "workspace.export": "Only an owner can do this.",
   "audit.export": "Only an owner can do this.",
   "billing.manage": "Only an owner can do this.",
   "members.manage": "Only owners and admins can do this.",

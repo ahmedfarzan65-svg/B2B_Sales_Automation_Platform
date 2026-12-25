@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from shared.api import WorkspaceAPIView, WorkspaceViewSet, page
 from shared.errors import Invalid, NotFound
+from shared.ratelimit import hit
 
 from . import serializers as s
 from . import services
@@ -105,6 +106,16 @@ class ThreadReply(Base):
         ws_id, job_id = request.workspace.id, job.id
         transaction.on_commit(lambda: process_job(ws_id, job_id))
         return Response({"send_job_id": str(job.id), "status": job.status}, status=202)
+
+
+class ThreadDraft(Base):
+    """A suggestion only: nothing is queued or sent."""
+
+    @extend_schema(request=None)
+    def post(self, request, workspace_id, thread_id):
+        thread = services.require(request.workspace, thread_id)
+        hit("reply-draft", str(request.workspace.id), 60, 3600)
+        return Response(services.draft_reply(request.workspace, thread, request.user))
 
 
 class ThreadAssign(Base):

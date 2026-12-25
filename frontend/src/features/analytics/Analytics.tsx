@@ -12,6 +12,7 @@ import {
 import { api, errorMessage, wsPath, type Params } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatNumber, humanize } from "@/lib/format";
+import { CostsTab, ExperimentsTab } from "./Experiments";
 import { Bars, columnLabel, DailyChart, FunnelBars, SimpleTable } from "./parts";
 import type { Breakdown, Campaigns, FunnelData } from "./types";
 
@@ -63,6 +64,8 @@ export default function Analytics() {
         { value: "campaigns", label: "Campaigns", content: <CampaignsTab days={Number(search.get("days")) || 30} setDays={(d) => set("days", d)} /> },
         { value: "funnel", label: "Funnel", content: <FunnelTab /> },
         { value: "breakdowns", label: "Breakdowns", content: <BreakdownTab by={search.get("by") ?? "mailbox"} setBy={(b) => set("by", b)} /> },
+        { value: "tests", label: "A/B tests", content: <ExperimentsTab /> },
+        { value: "costs", label: "Costs", content: <CostsTab /> },
       ]} />
     </>
   );

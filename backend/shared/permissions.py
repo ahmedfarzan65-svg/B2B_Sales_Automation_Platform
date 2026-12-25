@@ -18,7 +18,7 @@ _ADMIN = {
     "deliverability.manage", "strategist.approve", "strategist.configure", "compliance.manage",
     "integrations.manage", "billing.read", "leads.delete",
 }
-_OWNER = {"billing.manage", "workspace.delete", "audit.export", "members.manage_owners"}
+_OWNER = {"billing.manage", "workspace.delete", "workspace.export", "audit.export", "members.manage_owners"}
 
 MATRIX = {
     VIEWER: frozenset(_READ),

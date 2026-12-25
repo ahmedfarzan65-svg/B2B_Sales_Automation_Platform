@@ -13,6 +13,7 @@ workspace_urlpatterns = [
     path("deals", v.Deals.as_view()),
     path("deals/<uuid:deal_id>", v.DealDetail.as_view()),
     path("deals/<uuid:deal_id>/stage", v.DealStage.as_view()),
+    path("deals/<uuid:deal_id>/merge", v.DealMerge.as_view()),
     path("forecast", v.Forecast.as_view()),
     path("tasks", v.Tasks.as_view()),
     path("tasks/<uuid:task_id>", v.TaskDetail.as_view()),
@@ -21,4 +22,6 @@ workspace_urlpatterns = [
     path("notes", v.Notes.as_view()),
     path("notes/<uuid:note_id>", v.NoteDetail.as_view()),
     path("lead-scoring", v.LeadScoring.as_view()),
+    path("automations", v.AutomationRules.as_view()),
+    path("automations/<uuid:rule_id>", v.AutomationRuleDetail.as_view()),
 ]

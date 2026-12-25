@@ -1,6 +1,7 @@
 """ICPService and FitScoringService (FR-ICP-01..08; S1 version compare)."""
 import hashlib
 import logging
+import re
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
@@ -23,6 +24,8 @@ LIST_KEYS = ("industries", "geographies", "job_titles", "seniorities", "keywords
 NUMBER_KEYS = ("employee_min", "employee_max")
 RATIONALE_KEYS = LIST_KEYS + ("employee_range",)
 MAX_SCORED = 5000
+MAX_PERSONAS = 5
+FIRMOGRAPHIC = ("industries", "employee_range", "geographies", "revenue_bands")
 
 
 # ---- validation ---------------------------------------------------------------------------------
@@ -225,6 +228,81 @@ def compare(ws, icp, a, b):
     weights = {k: [old.weights.get(k), new.weights.get(k)] for k in DEFAULT_WEIGHTS
                if old.weights.get(k) != new.weights.get(k)}
     return {"a": a, "b": b, "attributes": diff, "weights": weights}
+
+
+# ---- personas and market-size preview (blueprint 18.2) -------------------------------------------
+
+def set_personas(ws, icp, personas, actor):
+    """The people to reach inside a matching company. Replaces the whole list."""
+    if not isinstance(personas, list) or len(personas) > MAX_PERSONAS:
+        raise Invalid(f"Give up to {MAX_PERSONAS} personas.", fields={"personas": ["Invalid."]})
+    cleaned, names = [], set()
+    for item in personas:
+        name = str(item.get("name", "")).strip()[:80]
+        roles = validate_attributes({k: item.get(k) or [] for k in ("job_titles", "seniorities")})
+        if not name or name.lower() in names:
+            raise Invalid("Every persona needs its own name.", fields={"personas": ["Name is missing or repeated."]})
+        if not roles:
+            raise Invalid(f"Give '{name}' at least one job title or seniority.",
+                          fields={"personas": ["Titles or seniority are required."]})
+        names.add(name.lower())
+        cleaned.append({"name": name, "job_titles": roles.get("job_titles", []),
+                        "seniorities": roles.get("seniorities", []), "notes": str(item.get("notes", "")).strip()[:500]})
+    icp.personas = cleaned
+    icp.save(update_fields=["personas"])
+    _audit(ws, actor, "icp.personas_saved", icp, {"count": len(cleaned)})
+    return cleaned
+
+
+def _role_match(criteria, contact):
+    title, level = (contact["job_title"] or "").lower(), (contact["seniority"] or "").lower()
+    return (any(re.search(rf"(?<![a-z0-9]){re.escape(t.lower())}(?![a-z0-9])", title)
+                for t in criteria.get("job_titles") or [])
+            or level in {s.lower() for s in criteria.get("seniorities") or []} - {""})
+
+
+def _fits(attributes, company):
+    """Strict: every firmographic criterion the ICP states must fully match; an excluded term rules it out."""
+    _, contributions = score_company(attributes, {}, company)
+    return not any(c["attribute"] == "negative_keywords" for c in contributions) and all(
+        c["match"] == 1 for c in contributions if c["attribute"] in FIRMOGRAPHIC)
+
+
+def market_preview(ws, icp):
+    """How much of *this workspace's own data* fits the current version. Not a total-market estimate."""
+    from apps.contacts.services import role_rows
+    from apps.leads.services import contact_ids_with_leads
+    version = current_version(ws, icp)
+    if version is None:
+        raise RuleFailed("Save an ICP version first.")
+    attributes = version.attributes
+    used = [k for k in FIRMOGRAPHIC if k in attributes
+            or (k == "employee_range" and ("employee_min" in attributes or "employee_max" in attributes))]
+    if not used:
+        raise RuleFailed("Add an industry, company size, location or revenue band to preview the market.")
+    qs = companies.search(ws, {})
+    total = qs.count()
+    matching = [c for c in qs[:MAX_SCORED] if _fits(attributes, _company_dict(c))]
+    contacts = role_rows(ws, [c.id for c in matching])
+    leads = contact_ids_with_leads(ws, [c["id"] for c in contacts])
+
+    def counts(rows):
+        return {"contacts": len(rows),
+                "verified_email": sum(1 for r in rows if r["email"] and r["email_status"] == "valid"),
+                "already_leads": sum(1 for r in rows if r["id"] in leads)}
+
+    roles = {k: attributes[k] for k in ("job_titles", "seniorities") if attributes.get(k)}
+    return {
+        "source": "workspace_data",
+        "note": (f"Counts only the {total} companies already in this workspace. "
+                 "It is not an estimate of the total market."),
+        "version_no": version.version_no, "criteria_used": used,
+        "companies_in_workspace": total, "companies_checked": min(total, MAX_SCORED),
+        "matching_companies": len(matching),
+        "all_contacts": counts(contacts),
+        "target_contacts": counts([c for c in contacts if _role_match(roles, c)]) if roles else None,
+        "personas": [{"name": p["name"], **counts([c for c in contacts if _role_match(p, c)])} for p in icp.personas],
+    }
 
 
 # ---- generation jobs (FR-ICP-01/02) -------------------------------------------------------------
@@ -501,3 +579,16 @@ def embedding_similarity(attributes, company_dicts, description=""):
 
 def research_versions():
     return {"local_model": lexicon.VERSION, "embedder": get_embedder().name}
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "icps": rows(m.ICP, ws, "name source_type status website_url description created_by current_version personas"),
+        "icp_versions": rows(m.ICPVersion, ws, "icp version_no attributes rationale weights model_name created_by"),
+        "icp_sources": rows(m.ICPSource, ws, "icp source_url source_type retrieved_at excerpt fetch_status"),
+        "fit_scores": rows(m.CompanyFitScore, ws, "company icp_version score method contributions"),
+    }

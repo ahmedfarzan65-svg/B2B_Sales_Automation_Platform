@@ -8,7 +8,7 @@ import { useCan, useWorkspace, workspaceKey, type Workspace } from "@/auth/works
 import {
   Button, Checkbox, ConfirmDialog, FormError, PageHeader, Panel, SelectField, Tabs, TextareaField, TextField, toast,
 } from "@/components/ui";
-import { api, wsPath } from "@/lib/api";
+import { api, errorMessage, wsPath } from "@/lib/api";
 import { applyApiError } from "@/lib/forms";
 import { timezoneOptions, WORKSPACE_TYPES } from "../onboarding/timezones";
 
@@ -172,6 +172,23 @@ function DeleteWorkspace() {
   );
 }
 
+function ExportData() {
+  const ws = useWorkspace();
+  const run = useMutation({
+    mutationFn: () => api.download(wsPath(ws.id, "export"), `workspace-export-${new Date().toISOString().slice(0, 10)}.zip`),
+    onError: (e) => toast.error("Export failed", errorMessage(e)),
+  });
+  return (
+    <Panel className="max-w-2xl" title="Export workspace data">
+      <p className="mb-4 max-w-prose">
+        A ZIP of JSON files with this workspace&rsquo;s companies, contacts, leads, campaigns, messages, deals, notes and history.
+        It never includes passwords, API keys, tokens or mailbox and provider credentials. It contains personal data, so keep it safe.
+      </p>
+      <Button permission="workspace.export" loading={run.isPending} onClick={() => run.mutate()}>Download export</Button>
+    </Panel>
+  );
+}
+
 export default function WorkspaceSettings() {
   return (
     <>
@@ -180,6 +197,7 @@ export default function WorkspaceSettings() {
         { value: "profile", label: "Profile", content: <Profile /> },
         { value: "sending", label: "Sending", content: <Sending /> },
         { value: "data", label: "Data and sessions", content: <DataAndSessions /> },
+        { value: "export", label: "Export", content: <ExportData /> },
         { value: "delete", label: "Delete", content: <DeleteWorkspace /> },
       ]} />
     </>

@@ -268,3 +268,14 @@ def send_now(ws, contact, body, key):
     if reason:
         raise RuleFailed(f"SMS cannot be sent: {reason.replace('_', ' ')}.", code=reason)
     return queue_sms(ws, contact, body, key=key)
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "channel_consents": rows(m.ContactChannelConsent, ws, "contact channel consent_status source captured_at revoked_at"),
+        "sms_messages": rows(m.SMSMessage, ws, "contact direction body status block_reason"),
+    }

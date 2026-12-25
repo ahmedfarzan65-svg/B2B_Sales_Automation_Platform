@@ -69,3 +69,40 @@ def test_weekly_summary_once_per_week(owner):
         assert services.send_weekly_summary(owner.workspace, monday) == 1
         assert services.send_weekly_summary(owner.workspace, monday) == 0
     assert "Weekly summary" in mail.outbox[-1].subject
+
+
+def test_fisher_exact_matches_known_values():
+    from apps.analytics.stats import fisher_two_sided
+    assert round(fisher_two_sided(3, 4, 1, 4), 4) == 0.4857  # the tea-tasting table
+    assert fisher_two_sided(5, 100, 5, 100) == pytest.approx(1.0)
+    assert fisher_two_sided(30, 200, 5, 200) < 0.001
+    assert fisher_two_sided(0, 40, 0, 40) == pytest.approx(1.0)
+
+
+def test_experiments_report_significance_only_with_enough_data(owner, viewer, outsider, monkeypatch):
+    def row(node, variant, sent, replied):
+        return {"campaign_id": "c1", "campaign__name": "Spring", "node_id": node, "variant": variant,
+                "n_sent": sent, "n_replied": replied}
+
+    monkeypatch.setattr(sending, "variant_results", lambda ws: [
+        row("n1", "A:manual", 200, 5), row("n1", "B:manual", 200, 30),
+        row("n2", "A", 10, 1), row("n2", "B", 10, 4),
+        row("n3", "manual", 500, 5)])
+    tests = viewer.get("analytics/experiments").json()["data"]["tests"]
+    assert [t["node_id"] for t in tests] == ["n1", "n2"]
+    assert tests[0]["leader"] == "B" and tests[0]["conclusive"] is True
+    assert tests[1]["comparisons"][0] == {"variant": "A", "p_value": None, "verdict": "not_enough_data"}
+    assert outsider.client.get(outsider.url("analytics/experiments", owner.workspace)).status_code == 404
+
+
+def test_unit_costs_from_recorded_spend(owner):
+    from apps.billing.services import record_usage
+    empty = owner.get("analytics/costs").json()["data"]
+    assert empty["per"] == {"lead": None, "reply": None, "meeting": None}
+    add_leads(owner)
+    with owner.ctx():
+        record_usage(owner.workspace, "enrichment_usd", 6, "enrichment", key="t1")
+    data = owner.get("analytics/costs", other_cost=2, days=7).json()["data"]
+    assert data["costs"]["total"] == 8.0 and data["counts"]["lead"] == 4 and data["per"]["lead"] == 2.0
+    assert data["per"]["reply"] is None
+    assert owner.get("analytics/costs", other_cost=-1).status_code == 400

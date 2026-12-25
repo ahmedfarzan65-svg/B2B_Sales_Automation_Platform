@@ -385,3 +385,22 @@ def coverage(ws):
 def verified_count(ws):
     """Leads whose contact has a verified email, however it was verified."""
     return Lead.objects.filter(workspace_id=ws.id, contact__email_status="valid").count()
+
+
+def contact_ids_with_leads(ws, contact_ids) -> set:
+    return set(Lead.objects.filter(workspace_id=ws.id, contact_id__in=list(contact_ids))
+               .values_list("contact_id", flat=True))
+
+
+def created_since(ws, since) -> int:
+    return Lead.objects.filter(workspace_id=ws.id, created_at__gte=since).count()
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "leads": rows(m.Lead, ws, "company contact icp_version owner status fit_score engagement_score score tags source updated_at"),
+    }

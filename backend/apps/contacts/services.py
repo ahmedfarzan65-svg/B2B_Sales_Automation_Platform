@@ -356,3 +356,19 @@ def purge_stale(ws, before) -> int:
     Contact.objects.filter(workspace_id=ws.id, id__in=stale).delete()
     cache.invalidate(ws.id, "leads")
     return len(stale)
+
+
+def role_rows(ws, company_ids):
+    """Role and verification fields of the contacts at these companies (market-size preview)."""
+    return list(Contact.objects.filter(workspace_id=ws.id, company_id__in=list(company_ids))
+                .values("id", "job_title", "seniority", "email", "email_status"))
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "contacts": rows(m.Contact, ws, "company first_name last_name job_title seniority email email_status phone linkedin_url lawful_basis consent_source attributes updated_at"),
+    }

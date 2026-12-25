@@ -1,5 +1,6 @@
 """MailboxService (FR-MBX-01..09, FR-DLV-04, FR-SND-08)."""
 import base64
+import copy
 import hashlib
 import logging
 import os
@@ -11,6 +12,7 @@ import requests
 from django.conf import settings
 from django.core import signing
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from shared import cache, crypto
@@ -74,6 +76,32 @@ def effective_cap(mailbox, now=None):
     """Warm-up cap after the deliverability throttle (FR-DLV-05)."""
     cap = int(warmup_cap(mailbox, now) * float(mailbox.throttle_factor))
     return max(cap, 1) if warmup_cap(mailbox, now) else 0
+
+
+def ramp_projection(mailbox, *, days=30, daily_limit=None, warmup_start=None, warmup_step=None, now=None):
+    """Blueprint 18.2 ramp calculator. Nothing is saved; overrides answer "what if"."""
+    now = now or timezone.now()
+    plan = copy.copy(mailbox)  # a throwaway copy, never saved
+    for field, value in (("daily_limit", daily_limit), ("warmup_start", warmup_start), ("warmup_step", warmup_step)):
+        if value is not None:
+            setattr(plan, field, value)
+    if not plan.warmup_enabled and (warmup_start is not None or warmup_step is not None):
+        plan.warmup_enabled, plan.warmup_started_at = True, now
+    rows = []
+    for offset in range(days):
+        at = now + timedelta(days=offset)
+        rows.append({"day": offset + 1, "date": at.date().isoformat(), "cap": effective_cap(plan, at)})
+    full = None
+    if not plan.warmup_enabled or plan.warmup_start >= plan.daily_limit:
+        full = 1
+    elif plan.warmup_step:
+        needed = -(-(plan.daily_limit - plan.warmup_start) // plan.warmup_step)  # rounded up
+        passed = max((now - plan.warmup_started_at).days, 0)
+        full = max(needed - passed, 0) + 1
+    return {"mailbox_id": str(mailbox.id), "email": mailbox.email, "warmup_enabled": plan.warmup_enabled,
+            "daily_limit": plan.daily_limit, "warmup_start": plan.warmup_start, "warmup_step": plan.warmup_step,
+            "throttle_factor": float(plan.throttle_factor), "full_volume_on_day": full,
+            "total": sum(r["cap"] for r in rows), "days": rows}
 
 
 def health_summary(ws):
@@ -384,3 +412,24 @@ def domain_authenticated(ws, email):
     if row is None or row.last_checked_at is None:
         return None
     return "fail" not in (row.spf_status, row.dkim_status, row.dmarc_status)
+
+
+def save_blocklist(row, result):
+    row.blocklist, row.blocklist_checked_at = result, timezone.now()
+    row.save(update_fields=["blocklist", "blocklist_checked_at"])
+    return row
+
+
+def domains_due_for_blocklist(ws, older_than, limit=5):
+    return list(domains(ws).filter(Q(blocklist_checked_at=None) | Q(blocklist_checked_at__lt=older_than))[:limit])
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "mailboxes": rows(m.Mailbox, ws, "provider email sender_name daily_limit warmup_enabled warmup_start warmup_step warmup_started_at sending_window status pause_reason health_score"),
+        "sending_domains": rows(m.SendingDomain, ws, "domain dkim_selector spf_status dkim_status dmarc_status records last_checked_at blocklist blocklist_checked_at"),
+    }

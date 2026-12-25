@@ -171,3 +171,19 @@ def test_connection(ws):
     if not ok:
         raise ProviderUnavailable("The model could not be reached. Check the key and model name.")
     return {"ok": True, "provider": config.provider, "model": config.model}
+
+
+def cost_since(ws, since) -> Decimal:
+    """Estimated model cost from the traces (list prices, not an invoice)."""
+    return (AITrace.objects.filter(workspace_id=ws.id, created_at__gte=since)
+            .aggregate(t=Sum("cost"))["t"] or Decimal(0))
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "ai_traces": rows(m.AITrace, ws, "run_id purpose provider model input_tokens output_tokens cost latency_ms status"),
+    }

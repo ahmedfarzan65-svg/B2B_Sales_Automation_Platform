@@ -9,7 +9,7 @@ from apps.audit.services import record
 from shared.api import WorkspaceAPIView, page
 from shared.errors import Forbidden, Invalid
 
-from . import scoring, services
+from . import automations, scoring, services
 from . import serializers as s
 from .models import Pipeline, Task
 
@@ -123,6 +123,13 @@ class DealDetail(Base):
         return Response(status=204)
 
 
+class DealMerge(Base):
+    @extend_schema(request=s.DealMergeIn)
+    def post(self, request, workspace_id, deal_id):
+        services.merge_deals(request.workspace, deal_id, self.data(s.DealMergeIn)["duplicate_ids"], request.user)
+        return Response(_deal_payload(request.workspace, deal_id))
+
+
 class DealStage(Base):
     @extend_schema(request=s.DealStageIn)
     def patch(self, request, workspace_id, deal_id):
@@ -224,7 +231,7 @@ class Notes(Base):
         d = self.data(s.NoteIn)
         note = services.add_note(request.workspace, d["entity_type"], d["entity_id"], d["body"], request.user)
         record(request.workspace, request.user, "note.created", note, {"entity_type": d["entity_type"]}, request)
-        return Response(s.NoteSerializer(note).data, status=201)
+        return Response({**s.NoteSerializer(note).data, "mentioned": note.mentioned}, status=201)
 
 
 class NoteDetail(Base):
@@ -236,11 +243,11 @@ class NoteDetail(Base):
 
     @extend_schema(request=s.NoteBody)
     def patch(self, request, workspace_id, note_id):
-        note = self._own(note_id)
-        note.body = self.data(s.NoteBody)["body"]
-        note.save(update_fields=["body"])
-        record(request.workspace, request.user, "note.updated", note, request=request)
-        return Response(s.NoteSerializer(note).data)
+        with transaction.atomic():
+            note = services.update_note(request.workspace, self._own(note_id), self.data(s.NoteBody)["body"],
+                                        request.user)
+            record(request.workspace, request.user, "note.updated", note, request=request)
+        return Response({**s.NoteSerializer(note).data, "mentioned": note.mentioned})
 
     def delete(self, request, workspace_id, note_id):
         with transaction.atomic():
@@ -259,3 +266,31 @@ class LeadScoring(Base):
         except ValueError:
             raise Invalid("k must be a whole number.")
         return Response(scoring.evaluate(scoring.lead_rows(request.workspace), k))
+
+
+class RuleBase(Base):
+    """Members may read rules; changing what happens automatically is workspace configuration."""
+    action_permissions = {"GET": "crm.read", "POST": "workspace.configure", "PATCH": "workspace.configure",
+                          "DELETE": "workspace.configure"}
+
+
+class AutomationRules(RuleBase):
+    def get(self, request, workspace_id):
+        return page(self, automations.queryset(request.workspace), s.RuleSerializer)
+
+    @extend_schema(request=s.RuleIn)
+    def post(self, request, workspace_id):
+        rule = automations.save(request.workspace, request.user, self.data(s.RuleIn))
+        return Response(s.RuleSerializer(rule).data, status=201)
+
+
+class AutomationRuleDetail(RuleBase):
+    @extend_schema(request=s.RuleIn)
+    def patch(self, request, workspace_id, rule_id):
+        rule = automations.require(request.workspace, rule_id)
+        rule = automations.save(request.workspace, request.user, self.data(s.RuleIn, partial=True), rule)
+        return Response(s.RuleSerializer(rule).data)
+
+    def delete(self, request, workspace_id, rule_id):
+        automations.delete(request.workspace, automations.require(request.workspace, rule_id), request.user)
+        return Response(status=204)

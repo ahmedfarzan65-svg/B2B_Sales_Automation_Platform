@@ -15,6 +15,8 @@ workspace_urlpatterns = [
     path("icps/<uuid:icp_id>/scores", v.ICPScores.as_view()),
     path("icps/<uuid:icp_id>/seeds", v.ICPSeeds.as_view()),
     path("icps/<uuid:icp_id>/refresh", v.ICPRefresh.as_view()),
+    path("icps/<uuid:icp_id>/personas", v.ICPPersonas.as_view()),
+    path("icps/<uuid:icp_id>/market-preview", v.ICPMarket.as_view()),
     path("lookalikes", v.Lookalikes.as_view()),
     path("companies/lookalikes", v.Lookalikes.as_view()),
 ]

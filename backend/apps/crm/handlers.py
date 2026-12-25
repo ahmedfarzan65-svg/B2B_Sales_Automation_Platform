@@ -1,7 +1,7 @@
 """Keep the CRM in step with lead events (FR-CRM-05). Idempotent: the outbox marks each event once."""
 from shared.outbox import on
 
-from . import services
+from . import automations, services
 
 
 REPLY_POINTS = {"meeting_request": 40, "interested": 30}
@@ -27,3 +27,23 @@ def lead_status_changed(event):
         services.log_activity(event.workspace_id, "contact", lead.contact_id, "lead_status",
                               f"Lead status changed from {event.payload.get('from')} to {event.payload.get('to')}",
                               event.payload)
+
+
+def _automate(event, trigger):
+    from apps.tenancy.services import get_workspace
+    automations.run(get_workspace(event.workspace_id), trigger, event.payload)
+
+
+@on("email.replied")
+def rules_on_reply(event):
+    _automate(event, "reply_received")
+
+
+@on("deal.stage_changed")
+def rules_on_stage(event):
+    _automate(event, "deal_stage_changed")
+
+
+@on("lead.created")
+def rules_on_lead(event):
+    _automate(event, "lead_created")

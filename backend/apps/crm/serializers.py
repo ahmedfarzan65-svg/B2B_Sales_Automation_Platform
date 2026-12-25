@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Activity, Deal, Note, Pipeline, PipelineStage, Task
+from .models import Activity, AutomationRule, Deal, Note, Pipeline, PipelineStage, Task
 
 
 def person(user):
@@ -85,6 +85,10 @@ class DealPatch(serializers.Serializer):
                                         required=False)
     owner_id = serializers.UUIDField(required=False, allow_null=True)
     close_date = serializers.DateField(required=False, allow_null=True)
+
+
+class DealMergeIn(serializers.Serializer):
+    duplicate_ids = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=20)
 
 
 class DealStageIn(serializers.Serializer):
@@ -176,3 +180,33 @@ class ActivitySerializer(serializers.ModelSerializer):
 
     def get_actor(self, row):
         return person(row.actor)
+
+
+class ActionSpec(serializers.Serializer):
+    type = serializers.ChoiceField(["create_task", "notify", "set_lead_status"])
+    title = serializers.CharField(max_length=200, required=False)
+    due_in_days = serializers.IntegerField(min_value=0, max_value=365, required=False)
+    assignee_id = serializers.UUIDField(required=False, allow_null=True)
+    message = serializers.CharField(max_length=200, required=False)
+    user_id = serializers.UUIDField(required=False, allow_null=True)
+    status = serializers.CharField(max_length=10, required=False)
+
+
+class ConditionSpec(serializers.Serializer):
+    labels = serializers.ListField(child=serializers.CharField(max_length=20), required=False, max_length=8)
+    stage_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+class RuleIn(serializers.Serializer):
+    name = serializers.CharField(max_length=100)
+    trigger = serializers.ChoiceField(["reply_received", "deal_stage_changed", "lead_created"])
+    conditions = ConditionSpec(required=False)
+    actions = ActionSpec(many=True, min_length=1, max_length=3)
+    enabled = serializers.BooleanField(required=False)
+
+
+class RuleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AutomationRule
+        fields = ["id", "name", "trigger", "conditions", "actions", "enabled", "run_count", "last_run_at",
+                  "last_error", "created_at"]

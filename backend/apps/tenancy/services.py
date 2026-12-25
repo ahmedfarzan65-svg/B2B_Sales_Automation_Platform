@@ -65,6 +65,14 @@ def member_ids(workspace_id, permission=None):
     return [r.user_id for r in rows if permission is None or perms.has(r.role, permission)]
 
 
+def member_directory(workspace_id):
+    """Active members as plain data, for modules that need to address people."""
+    rows = (WorkspaceMembership.objects.select_related("user")
+            .filter(workspace_id=workspace_id, status="active").order_by("user__email"))
+    return [{"user_id": r.user_id, "email": r.user.email, "name": r.user.full_name or r.user.email, "role": r.role}
+            for r in rows]
+
+
 def workspaces_for(user):
     return (WorkspaceMembership.objects.select_related("workspace")
             .filter(user=user, status="active").exclude(workspace__status="deleted")

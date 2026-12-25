@@ -1,12 +1,14 @@
 """API keys, webhooks, REST hooks and HubSpot (FR-INT-01..06)."""
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 
 from apps.audit.services import record
 from shared.api import WorkspaceAPIView, page
 from shared.errors import Forbidden
 
-from . import hubspot, services
+from . import hubspot, mcp, services
 from . import serializers as s
 from .models import APIKey, WebhookDelivery, WebhookEndpoint
 
@@ -150,3 +152,32 @@ class HubSpot(Base):
         from shared.ratelimit import hit
         hit("hubspot-sync", str(request.workspace.id), 10, 3600)
         return Response(hubspot.sync(request.workspace, request.user))
+
+
+class MCPServer(WorkspaceAPIView):
+    """Read-only MCP endpoint for AI agents. API keys only: a browser session is refused."""
+    action_permissions = {"POST": "workspace.read"}
+    renderer_classes = [JSONRenderer]  # plain JSON-RPC, not the API envelope
+
+    @extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
+    def post(self, request, workspace_id):
+        key = getattr(request, "api_key", None)
+        if key is None:
+            raise Forbidden("The MCP server is called with a workspace API key.")
+
+        def allowed(scope):
+            return scope in key.scopes and request.membership.can(scope)
+
+        message = request.data
+        if not isinstance(message, dict) or not isinstance(message.get("method"), str):
+            return Response({"jsonrpc": "2.0", "id": None,
+                             "error": {"code": -32600, "message": "Send one JSON-RPC request."}}, status=400)
+        if "id" not in message:  # a notification expects no answer
+            return Response(status=202)
+        params = message.get("params") if isinstance(message.get("params"), dict) else {}
+        reply = {"jsonrpc": "2.0", "id": message["id"]}
+        try:
+            reply["result"] = mcp.handle(request.workspace, allowed, message["method"], params)
+        except mcp.RPCError as exc:
+            reply["error"] = {"code": exc.code, "message": exc.message}
+        return Response(reply)

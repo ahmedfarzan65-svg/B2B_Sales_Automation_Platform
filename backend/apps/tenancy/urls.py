@@ -18,5 +18,6 @@ workspace_urlpatterns = [
     path("audit", v.AuditLog.as_view()),
     path("audit/export", v.AuditExport.as_view()),
     path("usage", v.Usage.as_view()),
+    path("export", v.Export.as_view()),
     path("notifications", v.Notifications.as_view()),
 ]

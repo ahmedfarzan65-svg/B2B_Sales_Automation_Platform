@@ -49,6 +49,8 @@ class SendingDomain(TenantModel):
     dmarc_status = models.CharField(max_length=8, default="unknown")
     records = models.JSONField(default=dict, blank=True)  # found + recommended
     last_checked_at = models.DateTimeField(null=True)
+    blocklist = models.JSONField(default=dict, blank=True)  # {status, results:[{zone,target,status,codes}]}
+    blocklist_checked_at = models.DateTimeField(null=True)
 
     class Meta(TenantModel.Meta):
         db_table = "sending_domain"

@@ -12,6 +12,7 @@ import { api, errorMessage, wsPath } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { DealDialog } from "./DealDialog";
+import { appendMention, MentionMenu, mentionedToast } from "./Mentions";
 import { usePipelines } from "./queries";
 import { TaskDialog, TaskRow } from "./TaskParts";
 import type { Activity, Deal, Note, Task } from "./types";
@@ -45,6 +46,7 @@ export default function DealDetail() {
       <PageHeader title={deal.name} description={deal.company.name} back={{ to: base, label: "Pipeline" }} actions={
         <>
           <DealDialog deal={deal} trigger={<Button permission="crm.write">Edit deal</Button>} />
+          <MergeDeals deal={deal} />
           <ConfirmDialog danger title={`Delete ${deal.name}?`} confirmLabel="Delete deal"
             consequence={<p>The deal leaves the pipeline and forecast. This cannot be undone.</p>}
             trigger={<Button variant="ghost" permission="crm.write">Delete</Button>}
@@ -98,6 +100,42 @@ export default function DealDetail() {
   );
 }
 
+function MergeDeals({ deal }: { deal: Deal }) {
+  const ws = useWorkspace();
+  const qc = useQueryClient();
+  const [picked, setPicked] = useState<string[]>([]);
+  const query = useQuery({
+    queryKey: ["ws", ws.id, "deals", "company", deal.company.id],
+    queryFn: ({ signal }) => api.list<Deal>(wsPath(ws.id, "deals"), { company_id: deal.company.id, page_size: 100 }, signal),
+  });
+  const others = (query.data?.data ?? []).filter((d) => d.id !== deal.id);
+  return (
+    <ConfirmDialog title={`Merge deals into ${deal.name}`} confirmLabel="Merge deals" onOpenChange={() => setPicked([])}
+      trigger={<Button permission="crm.write" disabledReason={!others.length ? `${deal.company.name} has no other deal to merge.` : undefined}>Merge</Button>}
+      consequence={
+        <div className="flex flex-col gap-3">
+          <p>Contacts, tasks, notes and history move to this deal. Its name, stage and value stay as they are; values are not added together. The merged deals are deleted and this cannot be undone.</p>
+          <fieldset className="flex flex-col gap-1.5">
+            <legend className="mb-1 font-medium">Deals to merge in</legend>
+            {others.map((d) => (
+              <label key={d.id} className="flex items-center gap-2">
+                <input type="checkbox" checked={picked.includes(d.id)}
+                  onChange={(e) => setPicked((p) => (e.target.checked ? [...p, d.id] : p.filter((x) => x !== d.id)))} />
+                <span className="min-w-0 break-words">{d.name}, {formatMoney(Number(d.value), d.currency)}, {d.stage.name}</span>
+              </label>
+            ))}
+          </fieldset>
+        </div>
+      }
+      onConfirm={async () => {
+        if (!picked.length) throw new Error("Choose at least one deal.");
+        await api.post(wsPath(ws.id, `deals/${deal.id}/merge`), { duplicate_ids: picked });
+        toast.success("Deals merged");
+        await qc.invalidateQueries({ queryKey: ["ws", ws.id] });
+      }} />
+  );
+}
+
 function DealTasks({ dealId }: { dealId: string }) {
   const ws = useWorkspace();
   const query = useQuery({
@@ -126,8 +164,13 @@ function Notes({ dealId }: { dealId: string }) {
     queryFn: ({ signal }) => api.list<Note>(wsPath(ws.id, "notes"), { entity_type: "deal", entity_id: dealId, page_size: 100 }, signal),
   });
   const add = useMutation({
-    mutationFn: () => api.post(wsPath(ws.id, "notes"), { entity_type: "deal", entity_id: dealId, body: body.trim() }),
-    onSuccess: () => { setBody(""); void qc.invalidateQueries({ queryKey: ["ws", ws.id] }); },
+    mutationFn: () => api.post<{ mentioned?: string[] }>(wsPath(ws.id, "notes"), { entity_type: "deal", entity_id: dealId, body: body.trim() }),
+    onSuccess: (note) => {
+      setBody("");
+      const who = mentionedToast(note?.mentioned);
+      if (who) toast.success("Note saved", who);
+      void qc.invalidateQueries({ queryKey: ["ws", ws.id] });
+    },
   });
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -139,7 +182,10 @@ function Notes({ dealId }: { dealId: string }) {
         <form onSubmit={submit} className="mb-4 flex flex-col items-start gap-2">
           <FormError message={add.isError ? errorMessage(add.error) : undefined} />
           <TextareaField className="w-full" label="Add a note" rows={3} maxLength={10000} value={body} onChange={(e) => setBody(e.target.value)} />
-          <Button type="submit" variant="primary" size="sm" loading={add.isPending} disabled={!body.trim()}>Save note</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="primary" size="sm" loading={add.isPending} disabled={!body.trim()}>Save note</Button>
+            <MentionMenu onPick={(token) => setBody((b) => appendMention(b, token))} />
+          </div>
         </form>
       )}
       {query.isPending ? <LoadingBlock rows={2} />

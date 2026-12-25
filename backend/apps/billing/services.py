@@ -40,6 +40,12 @@ def used(workspace, meter):
     return total or Decimal(0)
 
 
+def used_since(workspace, meter, since):
+    total = UsageLedgerEntry.objects.filter(workspace_id=workspace.id, meter=meter,
+                                            created_at__gte=since).aggregate(t=Sum("quantity"))["t"]
+    return total or Decimal(0)
+
+
 def lock_meter(workspace, meter):
     """Serialise check-then-spend for one workspace+meter until the transaction ends."""
     with connection.cursor() as cur:
@@ -140,3 +146,13 @@ def cancel_checkout(workspace, session_id):
     session.status = "cancelled"
     session.save(update_fields=["status"])
     return session
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "usage_ledger": rows(m.UsageLedgerEntry, ws, "meter quantity source_type source_id"),
+    }

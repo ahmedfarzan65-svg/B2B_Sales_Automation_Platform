@@ -92,3 +92,19 @@ class Note(TenantModel):
 
     class Meta(TenantModel.Meta):
         db_table = "note"
+
+
+class AutomationRule(TenantModel):
+    """A user-defined "when this happens, do that" rule (blueprint 18.2). See automations.py."""
+    name = models.CharField(max_length=100)
+    trigger = models.CharField(max_length=20)  # automations.TRIGGERS
+    conditions = models.JSONField(default=dict, blank=True)
+    actions = models.JSONField(default=list)
+    enabled = models.BooleanField(default=True)
+    created_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
+    run_count = models.PositiveIntegerField(default=0)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=300, blank=True)
+
+    class Meta(TenantModel.Meta):
+        db_table = "automation_rule"

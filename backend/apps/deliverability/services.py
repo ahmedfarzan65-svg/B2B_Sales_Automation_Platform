@@ -8,6 +8,7 @@ from django.utils import timezone
 from shared import cache
 from shared.errors import Invalid
 
+from . import blocklist
 from .models import DeliverabilityPolicy, HealthSnapshot
 
 WINDOW = timedelta(days=7)
@@ -31,6 +32,39 @@ def update_policy(ws, actor, data, request=None):
     row.save()
     record(ws, actor, "deliverability.policy_updated", row, {k: str(v) for k, v in data.items()}, request)
     return row
+
+
+def check_blocklist(ws, row, actor=None, request=None, resolve=None):
+    """Look a sending domain up on DNS blocklists; tell the team when it becomes listed."""
+    from apps.audit.services import record
+    from apps.mailboxes.services import save_blocklist
+    from apps.tenancy.services import notify
+    before = {r["zone"] for r in (row.blocklist or {}).get("results", []) if r["status"] == "listed"}
+    result = blocklist.check(row.domain, resolve)
+    listed = {r["zone"] for r in result["results"] if r["status"] == "listed"}
+    # A lookup that fails must not make an old listing look new next time.
+    unsure = {r["zone"] for r in result["results"] if r["status"] == "unknown"}
+    for old in (row.blocklist or {}).get("results", []):
+        if old["status"] == "listed" and old["zone"] in unsure - listed:
+            result["results"] = [r for r in result["results"] if r["zone"] != old["zone"]] + [{**old, "stale": True}]
+            result["status"] = "listed"
+    save_blocklist(row, result)
+    if listed - before:
+        notify(ws.id, "deliverability", f"{row.domain} is on a blocklist",
+               f"Listed by {', '.join(sorted(listed))}. Pause sending from this domain and ask the list to remove it.",
+               f"/app/w/{ws.id}/deliverability")
+    if actor is not None:
+        record(ws, actor, "domain.blocklist_checked", row, {"status": result["status"]}, request)
+    return row
+
+
+def monitor_blocklists(ws, resolve=None, now=None):
+    """Once a day per domain."""
+    from apps.mailboxes.services import domains_due_for_blocklist
+    rows = domains_due_for_blocklist(ws, (now or timezone.now()) - timedelta(hours=24))
+    for row in rows:
+        check_blocklist(ws, row, resolve=resolve)
+    return len(rows)
 
 
 def score_for(sent, bounced, complaints, replies):
@@ -128,3 +162,13 @@ def mailbox_health(ws, mailbox):
         }
 
     return cache.remember(ws.id, "deliverability", f"mailbox:{mailbox.id}:{mailbox.status}", 30, build)
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "mailbox_health": rows(m.HealthSnapshot, ws, "mailbox score sent bounced complaints replies"),
+    }

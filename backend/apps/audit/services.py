@@ -32,3 +32,13 @@ def record(workspace, actor, action, target=None, metadata=None, request=None, a
 def query(workspace, action=None):
     qs = AuditEvent.objects.filter(workspace_id=workspace.id).select_related("actor")
     return qs.filter(action__startswith=action) if action else qs
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "audit_events": rows(m.AuditEvent, ws, "actor actor_type action target_type target_id metadata"),
+    }

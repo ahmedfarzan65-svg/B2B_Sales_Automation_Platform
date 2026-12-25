@@ -1,4 +1,6 @@
 """Pipelines, deals, tasks, notes and timelines (FR-CRM-01..07, FR-CRM-09, FR-CRM-10, FR-CHN-08)."""
+import re
+from collections import Counter
 from datetime import timedelta
 from decimal import Decimal
 
@@ -283,6 +285,42 @@ def delete_deal(ws, deal_id, actor=None):
     _touch(ws.id)
 
 
+@transaction.atomic
+def merge_deals(ws, primary_id, duplicate_ids, actor=None):
+    """Keep the primary deal's name, stage and value; bring over contacts, tasks, notes and history."""
+    ids = [i for i in dict.fromkeys(str(d) for d in duplicate_ids) if i != str(primary_id)]
+    if not ids:
+        raise Invalid("Choose at least one other deal to merge.")
+    # Lock in id order so two opposite merges cannot deadlock.
+    rows = {str(d.id): d for d in Deal.objects.select_for_update().filter(
+        workspace_id=ws.id, id__in=[str(primary_id), *ids]).order_by("id")}
+    if len(rows) != len(ids) + 1:
+        raise NotFound("One of those deals was not found.")
+    primary = rows[str(primary_id)]
+    duplicates = [rows[i] for i in ids]
+    if any(d.company_id != primary.company_id for d in duplicates):
+        raise RuleFailed("Only deals for the same company can be merged.")
+    merged = [{"id": str(d.id), "name": d.name, "value": str(d.value), "currency": d.currency} for d in duplicates]
+    contacts = list(DealContact.objects.filter(workspace_id=ws.id, deal_id__in=[primary.id, *ids])
+                    .values_list("contact_id", flat=True))
+    for dup in duplicates:
+        primary.close_date = primary.close_date or dup.close_date
+        primary.owner_id = primary.owner_id or dup.owner_id
+    primary.save()
+    set_deal_contacts(ws, primary, contacts)
+    Task.objects.filter(workspace_id=ws.id, deal_id__in=ids).update(deal_id=primary.id)
+    for model in (Note, Activity):
+        model.objects.filter(workspace_id=ws.id, entity_type="deal", entity_id__in=ids).update(entity_id=primary.id)
+    for dup in duplicates:
+        dup.delete()
+    names = ", ".join(f"'{m['name']}'" for m in merged)
+    log_activity(ws.id, "deal", primary.id, "deal_merged", f"Merged {names} into '{primary.name}'",
+                 {"merged": merged}, actor)
+    _audit(ws, actor, "deal.merged", primary, {"merged": merged})
+    _touch(ws.id)
+    return primary
+
+
 def filter_deals(ws, filters=None):
     """FR-CRM-10: pipeline, stage, owner, close date range, free text."""
     f = filters or {}
@@ -405,6 +443,49 @@ def complete_task(ws, task_id, note="", actor=None):
 
 
 # ---- notes ----------------------------------------------------------------------------------------
+# "@jane" (the part of a member's email before the @, when no other member shares it) or "@jane@acme.com".
+MENTION = re.compile(r"(?<![\w@.+-])@([A-Za-z0-9_%+-][A-Za-z0-9._%+-]*(?:@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)?)")
+
+
+def mentioned_members(ws, body):
+    """Members named in a note. Unknown or ambiguous handles are ignored."""
+    handles = {m.rstrip(".").lower() for m in MENTION.findall(body or "")}
+    if not handles:
+        return []
+    from apps.tenancy.services import member_directory
+    members = member_directory(ws.id)
+    locals_ = Counter(m["email"].split("@")[0].lower() for m in members)
+    return [m for m in members
+            if m["email"].lower() in handles
+            or (locals_[m["email"].split("@")[0].lower()] == 1 and m["email"].split("@")[0].lower() in handles)]
+
+
+def _entity_link(ws, entity_type, entity_id):
+    path = {"contact": "contacts", "company": "companies", "deal": "pipeline/deals"}[entity_type]
+    return f"/app/w/{ws.id}/{path}/{entity_id}"
+
+
+def _notify_mentions(ws, note, actor, previous_body=""):
+    """Each newly named person is notified once. Writing your own name does nothing."""
+    from apps.tenancy.services import notify
+    seen = {m["user_id"] for m in mentioned_members(ws, previous_body)}
+    actor_id = getattr(actor, "id", None)
+    author = getattr(actor, "full_name", "") or getattr(actor, "email", "") or "A teammate"
+    fresh = [m for m in mentioned_members(ws, note.body) if m["user_id"] not in seen and m["user_id"] != actor_id]
+    for member in fresh:
+        notify(ws.id, "mention", f"{author} mentioned you in a note", note.body,
+               _entity_link(ws, note.entity_type, note.entity_id), member["user_id"])
+    return [m["name"] for m in fresh]
+
+
+@transaction.atomic
+def update_note(ws, note, body, actor=None):
+    previous, note.body = note.body, body
+    note.save(update_fields=["body"])
+    note.mentioned = _notify_mentions(ws, note, actor, previous)
+    return note
+
+
 @transaction.atomic
 def add_note(ws, entity_type, entity_id, body, actor=None):
     """FR-CRM-07."""
@@ -412,6 +493,7 @@ def add_note(ws, entity_type, entity_id, body, actor=None):
     note = Note.objects.create(workspace_id=ws.id, entity_type=entity_type, entity_id=entity_id, body=body,
                                author=actor if getattr(actor, "is_authenticated", False) else None)
     log_activity(ws.id, entity_type, entity_id, "note", f"Note: {body[:120]}", {"note_id": str(note.id)}, actor)
+    note.mentioned = _notify_mentions(ws, note, actor)
     return note
 
 
@@ -475,3 +557,20 @@ def evaluate_lead_scoring(seed=7, n=400):
         rows.append({"id": i, "fit_score": fit, "engagement_score": engagement, "score": 0.7 * fit + 0.3 * engagement,
                      "created_at": i, "status": "replied" if converted else "contacted"})
     return evaluate(rows)
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "pipelines": rows(m.Pipeline, ws, "name is_default"),
+        "pipeline_stages": rows(m.PipelineStage, ws, "pipeline name sort_order probability kind"),
+        "deals": rows(m.Deal, ws, "company stage name value currency close_date owner stage_changed_at updated_at"),
+        "deal_contacts": rows(m.DealContact, ws, "deal contact"),
+        "tasks": rows(m.Task, ws, "title kind assignee contact deal due_at status notes completed_at"),
+        "activities": rows(m.Activity, ws, "entity_type entity_id activity_type summary payload actor occurred_at"),
+        "notes": rows(m.Note, ws, "entity_type entity_id body author"),
+        "automation_rules": rows(m.AutomationRule, ws, "name trigger conditions actions enabled created_by"),
+    }

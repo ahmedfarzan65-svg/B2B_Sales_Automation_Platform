@@ -12,6 +12,7 @@ workspace_urlpatterns = [
     path("inbox/canned-replies", _canned),
     path("inbox/canned-replies/<uuid:pk>", _one),
     path("threads/<uuid:thread_id>/reply", views.ThreadReply.as_view()),
+    path("threads/<uuid:thread_id>/draft-reply", views.ThreadDraft.as_view()),
     path("threads/<uuid:thread_id>/assign", views.ThreadAssign.as_view()),
     path("threads/<uuid:thread_id>/classify-review", views.ThreadReview.as_view()),
     path("threads/<uuid:thread_id>/snooze", views.ThreadSnooze.as_view()),

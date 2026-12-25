@@ -61,6 +61,10 @@ def is_staff(user):
     return bool(staff and staff.status == "active")
 
 
+def is_admin(user):
+    return is_staff(user) and user.staff.staff_role == "admin"
+
+
 # ---- flags and per-workspace settings -------------------------------------------------------------
 def set_feature(workspace, key, enabled):
     FeatureFlag.objects.update_or_create(workspace_id=workspace.id, key=key, defaults={"enabled": bool(enabled)})

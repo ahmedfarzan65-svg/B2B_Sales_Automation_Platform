@@ -3,6 +3,7 @@ from django.conf import settings
 from django.db import transaction
 from django.http import HttpResponseRedirect
 from drf_spectacular.utils import extend_schema
+from rest_framework import serializers as drf
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -97,6 +98,22 @@ class MailboxDetail(Base):
     def delete(self, request, workspace_id, mailbox_id):
         services.disconnect(request.workspace, services.require(request.workspace, mailbox_id), request.user, request)
         return Response(status=204)
+
+
+class RampQuery(drf.Serializer):
+    days = drf.IntegerField(min_value=1, max_value=120, default=30)
+    daily_limit = drf.IntegerField(min_value=1, max_value=services.MAX_DAILY_LIMIT, required=False)
+    warmup_start = drf.IntegerField(min_value=1, max_value=services.MAX_DAILY_LIMIT, required=False)
+    warmup_step = drf.IntegerField(min_value=0, max_value=500, required=False)
+
+
+class MailboxRamp(Base):
+    @extend_schema(parameters=[RampQuery])
+    def get(self, request, workspace_id, mailbox_id):
+        query = RampQuery(data=request.query_params.dict())
+        query.is_valid(raise_exception=True)
+        mailbox = services.require(request.workspace, mailbox_id)
+        return Response(services.ramp_projection(mailbox, **query.validated_data))
 
 
 class MailboxAction(Base):

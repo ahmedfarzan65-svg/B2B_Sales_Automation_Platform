@@ -16,6 +16,7 @@ import { safeUrl } from "../prospecting/utils";
 import { SeedPicker } from "./IcpBuilder";
 import { IcpEditor, RationaleNote } from "./IcpEditor";
 import { JobStatus } from "./JobStatus";
+import { Market } from "./Market";
 import {
   ATTRIBUTE_LABELS, DEFAULT_WEIGHTS, toAttributes, type Draft, type IcpDetailData, type Version,
 } from "./model";
@@ -68,6 +69,7 @@ export default function IcpDetail() {
       {pending && icp.latest_job && <Watch jobId={icp.latest_job.id} onDone={refresh} />}
       <Tabs label="ICP sections" value={tab} onValueChange={(v) => setSearch({ tab: v })} tabs={[
         { value: "profile", label: "Profile", content: <Profile icp={icp} onSaved={refresh} /> },
+        { value: "market", label: "Market and personas", content: <Market icp={icp} onSaved={refresh} /> },
         { value: "versions", label: "Versions", content: <Versions icp={icp} /> },
         { value: "fit", label: "Fit scores", content: <FitScores icp={icp} /> },
         { value: "lookalikes", label: "Lookalikes", content: <Lookalikes icp={icp} onSeeds={refresh} /> },
