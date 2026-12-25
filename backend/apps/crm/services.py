@@ -1,4 +1,5 @@
 """Pipelines, deals, tasks, notes and timelines (FR-CRM-01..07, FR-CRM-09, FR-CRM-10, FR-CHN-08)."""
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import connection, transaction
@@ -338,7 +339,7 @@ def stale_deals(ws, days=14, limit=20):
 @transaction.atomic
 def create_task(ws, *, title, kind="todo", contact_id=None, deal_id=None, assignee_id=None, due_at=None,
                 notes="", actor=None):
-    """FR-CRM-04."""
+    """FR-CRM-04: every task has an owner and a due date, including those created by automations."""
     if kind not in TASK_KINDS:
         raise Invalid("Unknown task kind.")
     if contact_id:
@@ -348,6 +349,10 @@ def create_task(ws, *, title, kind="todo", contact_id=None, deal_id=None, assign
     if assignee_id:
         from apps.tenancy.services import require_member
         require_member(ws, assignee_id)
+    else:
+        from apps.tenancy.services import member_ids
+        assignee_id = next(iter(member_ids(ws.id, "members.manage_owners")), None)
+    due_at = due_at or timezone.now() + timedelta(days=1)
     task = Task.objects.create(workspace_id=ws.id, title=title[:200], kind=kind, contact_id=contact_id,
                                deal_id=deal_id, assignee_id=assignee_id, due_at=due_at, notes=notes)
     for entity, entity_id in (("contact", contact_id), ("deal", deal_id)):
@@ -455,3 +460,18 @@ def merge_contact(ws, from_contact_id, to_contact_id):
 def contact_ids_on_deals(ws):
     """Contacts that are part of a deal; retention keeps them while the deal record exists."""
     return list(DealContact.objects.filter(workspace_id=ws.id).values_list("contact_id", flat=True).order_by().distinct())
+
+
+def evaluate_lead_scoring(seed=7, n=400):
+    """RQ3: live score against baselines on seeded synthetic leads. Outcomes depend on fit and engagement."""
+    import random
+
+    from .scoring import evaluate
+    rng = random.Random(seed)
+    rows = []
+    for i in range(n):
+        fit, engagement = rng.uniform(0, 100), rng.uniform(0, 100) * (rng.random() < 0.5)
+        converted = rng.random() < 0.02 + 0.25 * (fit / 100) ** 2 + 0.25 * (engagement / 100)
+        rows.append({"id": i, "fit_score": fit, "engagement_score": engagement, "score": 0.7 * fit + 0.3 * engagement,
+                     "created_at": i, "status": "replied" if converted else "contacted"})
+    return evaluate(rows)

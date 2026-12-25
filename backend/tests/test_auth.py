@@ -74,3 +74,39 @@ def test_password_reset_revokes_sessions():
 def test_csrf_enforced_for_anonymous_and_session():
     c = APIClient(enforce_csrf_checks=True)
     assert post(c, "auth/login", {"email": "a@b.co", "password": "x"}).status_code == 403
+
+
+def test_workspace_idle_timeout_expires_the_session(owner):
+    """FR-WS-12: the workspace's own inactivity limit signs an idle user out."""
+    import time
+
+    client = APIClient()
+    client.login(username=owner.user.email, password=PASSWORD)
+    ws = owner.workspace
+    ws.session_idle_minutes = 10
+    ws.save(update_fields=["session_idle_minutes"])
+
+    def idle(minutes):
+        session = client.session
+        session["last_seen"] = int(time.time()) - minutes * 60
+        session.save()
+        return client.get("/api/v1/auth/me").status_code
+
+    client.get("/api/v1/auth/me")
+    assert idle(8) == 200
+    assert idle(12) in (401, 403)
+
+
+def test_two_factor_is_optional_then_required_at_sign_in():
+    """FR-WS-10."""
+    import pyotp
+
+    c = APIClient()
+    register_and_verify(c)
+    login = {"email": "new@example.test", "password": PASSWORD}
+    assert post(c, "auth/login", login).status_code == 200
+    secret = post(c, "auth/totp/setup", {}).json()["data"]["secret"]
+    assert post(c, "auth/totp/enable", {"code": pyotp.TOTP(secret).now()}).status_code == 200
+    other = APIClient()
+    assert post(other, "auth/login", login).status_code == 401
+    assert post(other, "auth/login", {**login, "otp": pyotp.TOTP(secret).now()}).status_code == 200

@@ -1,9 +1,11 @@
 """CRM API (FR-CRM-01..10)."""
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 
+from apps.audit.services import record
 from shared.api import WorkspaceAPIView, page
 from shared.errors import Forbidden, Invalid
 
@@ -54,6 +56,7 @@ class PipelineDetail(Base):
         p = services.get_pipeline(request.workspace, pipeline_id)
         p.name = self.data(s.PipelineIn, partial=True).get("name", p.name)
         p.save(update_fields=["name"])
+        record(request.workspace, request.user, "pipeline.updated", p, {"name": p.name}, request)
         return Response(s.PipelineSerializer(p).data)
 
     def delete(self, request, workspace_id, pipeline_id):
@@ -79,9 +82,11 @@ class StageDetail(Base):
     @extend_schema(request=s.StagePatch)
     def patch(self, request, workspace_id, stage_id):
         stage = services.get_stage(request.workspace, stage_id)
-        for key, value in self.data(s.StagePatch).items():
+        changes = self.data(s.StagePatch)
+        for key, value in changes.items():
             setattr(stage, key, value)
         stage.save()
+        record(request.workspace, request.user, "stage.updated", stage, {"fields": sorted(changes)}, request)
         return Response(s.StageSerializer(stage).data)
 
     def delete(self, request, workspace_id, stage_id):
@@ -171,6 +176,7 @@ class Tasks(Base):
         d = self.data(s.TaskIn)
         d.setdefault("assignee_id", request.user.id)
         task = services.create_task(request.workspace, actor=request.user, **d)
+        record(request.workspace, request.user, "task.created", task, {"kind": task.kind}, request)
         return Response(s.TaskSerializer(task).data, status=201)
 
 
@@ -180,11 +186,16 @@ class TaskDetail(Base):
 
     @extend_schema(request=s.TaskPatch)
     def patch(self, request, workspace_id, task_id):
-        task = services.update_task(request.workspace, task_id, self.data(s.TaskPatch), request.user)
+        changes = self.data(s.TaskPatch)
+        task = services.update_task(request.workspace, task_id, changes, request.user)
+        record(request.workspace, request.user, "task.updated", task, {"fields": sorted(changes)}, request)
         return Response(s.TaskSerializer(task).data)
 
     def delete(self, request, workspace_id, task_id):
-        services.get_task(request.workspace, task_id).delete()
+        with transaction.atomic():
+            task = services.get_task(request.workspace, task_id)
+            record(request.workspace, request.user, "task.deleted", task, request=request)
+            task.delete()
         return Response(status=204)
 
 
@@ -192,6 +203,7 @@ class TaskComplete(Base):
     @extend_schema(request=s.CompleteIn)
     def post(self, request, workspace_id, task_id):
         task = services.complete_task(request.workspace, task_id, self.data(s.CompleteIn)["note"], request.user)
+        record(request.workspace, request.user, "task.completed", task, request=request)
         return Response(s.TaskSerializer(task).data)
 
 
@@ -211,6 +223,7 @@ class Notes(Base):
     def post(self, request, workspace_id):
         d = self.data(s.NoteIn)
         note = services.add_note(request.workspace, d["entity_type"], d["entity_id"], d["body"], request.user)
+        record(request.workspace, request.user, "note.created", note, {"entity_type": d["entity_type"]}, request)
         return Response(s.NoteSerializer(note).data, status=201)
 
 
@@ -226,10 +239,14 @@ class NoteDetail(Base):
         note = self._own(note_id)
         note.body = self.data(s.NoteBody)["body"]
         note.save(update_fields=["body"])
+        record(request.workspace, request.user, "note.updated", note, request=request)
         return Response(s.NoteSerializer(note).data)
 
     def delete(self, request, workspace_id, note_id):
-        self._own(note_id).delete()
+        with transaction.atomic():
+            note = self._own(note_id)
+            record(request.workspace, request.user, "note.deleted", note, request=request)
+            note.delete()
         return Response(status=204)
 
 

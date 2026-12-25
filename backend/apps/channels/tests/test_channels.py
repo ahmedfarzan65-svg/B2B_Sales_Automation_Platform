@@ -83,3 +83,21 @@ def test_manual_tasks_notes_and_isolation(owner, outsider, viewer, person):
     assert viewer.post("channel-tasks", {"contact_id": str(person.id), "channel": "call",
                                          "title": "t"}).status_code == 403
     assert [c["status"] for c in viewer.get(f"contacts/{person.id}/consent").json()["data"]] == ["unknown"] * 4
+
+
+def test_workspace_consent_register_filters_and_is_isolated(owner, outsider, viewer, person):
+    """FR-CHN-01 / FR-CMP-05: one place to see every recorded decision."""
+    with owner.ctx():
+        ws = owner.workspace
+        services.set_consent(ws, person, "sms", "granted", "web form")
+        services.set_consent(ws, person, "email", "revoked", "phone request")
+    body = viewer.get("consents").json()
+    assert body["meta"]["total"] == 2
+    assert {r["channel"] for r in body["data"]} == {"sms", "email"}
+    assert body["data"][0]["contact_email"] == person.email
+    only = viewer.get("consents", channel="sms", status="granted").json()["data"]
+    assert [r["source"] for r in only] == ["web form"]
+    assert viewer.get("consents", q="phone request").json()["meta"]["total"] == 1
+    assert viewer.get("consents", q="nobody-here").json()["meta"]["total"] == 0
+    assert outsider.get("consents").json()["data"] == []
+    assert outsider.client.get(viewer.url("consents")).status_code == 404

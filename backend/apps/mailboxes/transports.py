@@ -37,7 +37,7 @@ class NotSent(Exception):
 def is_live(recipient):
     if not settings.EMAIL_LIVE_SENDING:
         return False
-    return not settings.EMAIL_ALLOWLIST or recipient.lower() in settings.EMAIL_ALLOWLIST
+    return recipient.lower() in settings.EMAIL_ALLOWLIST  # NFR-PRIV-03: an empty list means nobody
 
 
 def resolve_host(host, port):

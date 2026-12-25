@@ -11,21 +11,7 @@ from apps.sending import services as sending
 from apps.sending.models import DeliveryEvent, SendJob
 from apps.sending.tests import factory
 
-LABELLED = [
-    ("Please unsubscribe me.", "unsubscribe"), ("Take me off your list", "unsubscribe"), ("STOP", "unsubscribe"),
-    ("Don't contact me again.", "unsubscribe"), ("Remove my email please", "unsubscribe"),
-    ("I am out of the office until Monday.", "out_of_office"), ("Automatic reply: on annual leave", "out_of_office"),
-    ("I'm currently travelling with limited access to email", "out_of_office"),
-    ("Not interested, thanks.", "not_interested"), ("No thank you, we're all set.", "not_interested"),
-    ("This is not a good fit for us.", "not_interested"), ("We already use another vendor.", "not_interested"),
-    ("Can we schedule a call next week?", "meeting_request"), ("Are you free on Thursday?", "meeting_request"),
-    ("Send me a calendar invite.", "meeting_request"), ("Let's chat, Tuesday works.", "meeting_request"),
-    ("Yes please, tell me more.", "interested"), ("We are interested.", "interested"),
-    ("Sounds good, send over pricing.", "interested"), ("I'd love to learn more", "interested"),
-    ("How much does it cost per user?", "question"), ("Does it integrate with Salesforce?", "question"),
-    ("What is the contract length?", "question"),
-    ("Delivery has failed to these recipients", "bounce_or_other"), ("k", "bounce_or_other"),
-]
+LABELLED = [(r["text"], r["label"]) for r in services.labelled_replies()["rows"]]
 
 
 def test_classifier_on_labelled_fixture():

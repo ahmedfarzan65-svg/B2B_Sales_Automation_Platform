@@ -2,6 +2,7 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 
+from apps.audit.services import record
 from shared.api import WorkspaceAPIView, page
 from shared.errors import Forbidden
 
@@ -107,6 +108,8 @@ class Redeliver(Base):
         from shared.errors import NotFound
         if not services.requeue_delivery(request.workspace.id, delivery_id):
             raise NotFound("No failed delivery with that id.")
+        record(request.workspace, request.user, "webhook.redelivered",
+               metadata={"delivery_id": str(delivery_id)}, request=request)
         return Response({"id": str(delivery_id), "status": "pending"}, status=202)
 
 

@@ -505,6 +505,7 @@ def advance(ws, enrollment, boxes, now):
     """Run one enrolment forward until it has to wait (for time or for a send)."""
     from apps.channels.services import queue_sms
     from apps.contacts.services import get as get_contact
+    from apps.enrichment.services import ensure_verified
     from apps.leads.services import get as get_lead
     from apps.sending.services import events_for_enrollment
     lead = get_lead(ws, enrollment.lead_id)
@@ -525,6 +526,7 @@ def advance(ws, enrollment, boxes, now):
             if not boxes:
                 enrollment.next_step_at = now + timedelta(minutes=15)
                 return None
+            ensure_verified(ws, contact)  # FR-ENR-04; an invalid result is then blocked by the send gate
             _queue_email(ws, enrollment, node, contact, boxes, now)
             enrollment.status, enrollment.next_step_at = "waiting", None
             return None

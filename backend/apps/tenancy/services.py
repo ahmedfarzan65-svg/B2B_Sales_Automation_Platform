@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Min
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -45,6 +46,12 @@ def resolve_membership(request, workspace_id):
 def role_of(workspace_id, user_id):
     row = WorkspaceMembership.objects.filter(workspace_id=workspace_id, user_id=user_id, status="active").first()
     return row.role if row else None
+
+
+def idle_timeout_seconds(user):
+    """FR-WS-12: the strictest inactivity limit among the user's workspaces, or None without one."""
+    minutes = workspaces_for(user).aggregate(m=Min("workspace__session_idle_minutes"))["m"]
+    return minutes * 60 if minutes else None
 
 
 def require_member(workspace, user_id):

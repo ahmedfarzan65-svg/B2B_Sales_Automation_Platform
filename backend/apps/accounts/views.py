@@ -9,6 +9,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.audit.services import record
 from shared.errors import Invalid
 from shared.ratelimit import client_ip, hit
 
@@ -157,7 +158,8 @@ class PasswordResetConfirm(Public):
     @extend_schema(request=ResetIn)
     def post(self, request):
         data = valid(ResetIn, request)
-        services.reset_password(data["token"], data["password"])
+        user = services.reset_password(data["token"], data["password"])
+        record(None, user, "account.password_reset", user, request=request)
         return Response({"reset": True})
 
 
@@ -173,6 +175,7 @@ class PasswordChange(APIView):
         request.user.save(update_fields=["password"])
         update_session_auth_hash(request._request, request.user)
         services.revoke_sessions(request.user, keep_key=request._request.session.session_key)
+        record(None, request.user, "account.password_changed", request.user, request=request)
         return Response({"changed": True})
 
 
@@ -187,6 +190,7 @@ class TotpEnable(APIView):
     def post(self, request):
         hit("totp", str(request.user.id), 10, 300)
         services.set_totp(request.user, valid(OtpIn, request)["code"], True)
+        record(None, request.user, "account.totp_enabled", request.user, request=request)
         return Response({"totp_enabled": True})
 
 
@@ -195,4 +199,5 @@ class TotpDisable(APIView):
     def post(self, request):
         hit("totp", str(request.user.id), 10, 300)
         services.set_totp(request.user, valid(OtpIn, request)["code"], False)
+        record(None, request.user, "account.totp_disabled", request.user, request=request)
         return Response({"totp_enabled": False})

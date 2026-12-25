@@ -4,6 +4,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
 
+from apps.audit.services import record
 from apps.companies.serializers import CompanyOut
 from shared.api import WorkspaceAPIView, page
 from shared.errors import Invalid
@@ -232,6 +233,7 @@ class ICPSeeds(_Base):
         icp = services.require(request.workspace, icp_id)
         with transaction.atomic():
             found = services.set_seeds(request.workspace, icp, _data(SeedsIn, request)["company_ids"])
+            record(request.workspace, request.user, "icp.seeds_set", icp, {"count": len(found)}, request)
         return Response({"seeds": [{"id": str(c.id), "name": c.name} for c in found]})
 
 

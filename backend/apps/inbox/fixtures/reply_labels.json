@@ -1,0 +1,106 @@
+{
+ "version": 1,
+ "data": "synthetic, hand labelled",
+ "rows": [
+  {
+   "text": "Please unsubscribe me.",
+   "label": "unsubscribe"
+  },
+  {
+   "text": "Take me off your list",
+   "label": "unsubscribe"
+  },
+  {
+   "text": "STOP",
+   "label": "unsubscribe"
+  },
+  {
+   "text": "Don't contact me again.",
+   "label": "unsubscribe"
+  },
+  {
+   "text": "Remove my email please",
+   "label": "unsubscribe"
+  },
+  {
+   "text": "I am out of the office until Monday.",
+   "label": "out_of_office"
+  },
+  {
+   "text": "Automatic reply: on annual leave",
+   "label": "out_of_office"
+  },
+  {
+   "text": "I'm currently travelling with limited access to email",
+   "label": "out_of_office"
+  },
+  {
+   "text": "Not interested, thanks.",
+   "label": "not_interested"
+  },
+  {
+   "text": "No thank you, we're all set.",
+   "label": "not_interested"
+  },
+  {
+   "text": "This is not a good fit for us.",
+   "label": "not_interested"
+  },
+  {
+   "text": "We already use another vendor.",
+   "label": "not_interested"
+  },
+  {
+   "text": "Can we schedule a call next week?",
+   "label": "meeting_request"
+  },
+  {
+   "text": "Are you free on Thursday?",
+   "label": "meeting_request"
+  },
+  {
+   "text": "Send me a calendar invite.",
+   "label": "meeting_request"
+  },
+  {
+   "text": "Let's chat, Tuesday works.",
+   "label": "meeting_request"
+  },
+  {
+   "text": "Yes please, tell me more.",
+   "label": "interested"
+  },
+  {
+   "text": "We are interested.",
+   "label": "interested"
+  },
+  {
+   "text": "Sounds good, send over pricing.",
+   "label": "interested"
+  },
+  {
+   "text": "I'd love to learn more",
+   "label": "interested"
+  },
+  {
+   "text": "How much does it cost per user?",
+   "label": "question"
+  },
+  {
+   "text": "Does it integrate with Salesforce?",
+   "label": "question"
+  },
+  {
+   "text": "What is the contract length?",
+   "label": "question"
+  },
+  {
+   "text": "Delivery has failed to these recipients",
+   "label": "bounce_or_other"
+  },
+  {
+   "text": "k",
+   "label": "bounce_or_other"
+  }
+ ]
+}

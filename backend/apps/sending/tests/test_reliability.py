@@ -141,7 +141,9 @@ def test_refusals_retry_with_backoff_then_fail_and_bounces_suppress(owner, monke
         first = factory.direct_job(ws, box, factory.contact(ws), running_campaign=camp)
         now = factory.noon()
         for attempt in range(1, 6):
-            services.process_job(ws.id, first.id, now + timedelta(hours=attempt))
+            # Retries are scheduled from the real clock, so step past whatever time was stored.
+            first.refresh_from_db()
+            services.process_job(ws.id, first.id, max(now, first.scheduled_at) + timedelta(seconds=1))
         first.refresh_from_db()
         assert first.status == "failed" and first.attempts == 5
         from apps.billing.services import used
@@ -179,7 +181,9 @@ def test_slots_respect_cap_window_weekends_and_partial_first_day():
 @pytest.mark.django_db
 def test_live_email_is_opt_in_and_allow_listed(settings):
     assert transports.is_live("a@b.test") is False
-    settings.EMAIL_LIVE_SENDING, settings.EMAIL_ALLOWLIST = True, ["pilot@team.test"]
+    settings.EMAIL_LIVE_SENDING, settings.EMAIL_ALLOWLIST = True, []
+    assert transports.is_live("a@b.test") is False  # NFR-PRIV-03: no allow-list, no live mail
+    settings.EMAIL_ALLOWLIST = ["pilot@team.test"]
     assert transports.is_live("Pilot@team.test") and not transports.is_live("stranger@x.test")
 
 
@@ -200,3 +204,41 @@ def test_worker_tick_advances_and_sends(owner, django_capture_on_commit_callback
         run_tick()
     with owner.ctx():
         assert SendJob.objects.get(workspace=ws).status == "sent"
+
+
+def test_terminal_send_failure_alerts_the_console_once(owner):
+    """NFR-OBS-02: inject a permanent provider error and check the alert arrives, without repeats."""
+    from apps.mailboxes.transports import NotSent
+    from apps.platform_admin.models import JobAlert
+    from apps.sending.services import _finish_failed
+    from shared.db import platform_context
+
+    with owner.ctx():
+        ws = factory.ready_workspace(owner.workspace)
+        box = factory.mailbox(ws, owner.user)
+        campaign = factory.blank_campaign(ws, owner.user, box)
+        for n in range(2):
+            job = factory.direct_job(ws, box, factory.contact(ws, email=f"a{n}@target.test"), running_campaign=campaign)
+            _finish_failed(ws, job, NotSent("auth_failed", retryable=False))
+    with platform_context():
+        assert JobAlert.objects.filter(source="sending", message__contains="auth_failed").count() == 1
+
+
+@pytest.mark.django_db
+def test_campaign_verifies_an_unchecked_address_before_queueing(owner, django_capture_on_commit_callbacks):
+    """FR-ENR-04: the status is stored before the first email is queued."""
+    from shared.scheduler import run_tick
+    with owner.ctx():
+        ws = factory.ready_workspace(owner.workspace)
+        box = factory.mailbox(ws, owner.user)
+        person = factory.contact(ws)
+        factory.campaign(ws, owner.user, box, [person])
+        type(person).objects.filter(pk=person.pk).update(email_status="unknown", attributes={})
+        from apps.campaigns.models import CampaignEnrollment
+        CampaignEnrollment.objects.filter(workspace=ws).update(next_step_at=timezone.now())
+    with django_capture_on_commit_callbacks(execute=True):
+        run_tick()
+    with owner.ctx():
+        person.refresh_from_db()
+        assert person.email_status == "valid"
+        assert SendJob.objects.filter(workspace=ws).count() == 1

@@ -359,6 +359,7 @@ def _enrich_lead(ws, run, lead, adapters, ttl_days, spent):
     """Returns (had_error, stop_reason). Stops are returned, never raised, so paid lookups stay recorded."""
     from apps.billing.services import check_cap, record_usage
     from apps.compliance.services import is_suppressed
+    from apps.platform_admin.services import alert
     contact = lead.contact
     if contact and contact.email:
         if is_suppressed(ws.id, contact.email):
@@ -400,6 +401,7 @@ def _enrich_lead(ws, run, lead, adapters, ttl_days, spent):
             try:
                 result = _call(adapter, subject)
             except providers.ProviderError as exc:
+                alert(ws.id, "provider", f"{adapter.name} lookups are failing: {str(exc)[:200]}")
                 EnrichmentResult.objects.create(workspace=ws, run=run, lead=lead, provider=adapter.name,
                                                 status="error", error=str(exc)[:300])
                 errored = True
@@ -527,6 +529,13 @@ def run_summary(ws, run):
             "cost_per_verified_email": float(run.actual_cost / len(verified)) if verified else None,
             "average_quality_score": round(sum(qualities.values()) / len(qualities)) if qualities else None,
             "errors": rows.filter(status="error").count()}
+
+
+def ensure_verified(ws, contact):
+    """FR-ENR-04: an address that was never checked is verified (and stored) before it is mailed."""
+    if contact.email and contact.email_status == "unknown" and not contact.attributes.get("email_check"):
+        status, detail = verify_email(contact.email)
+        contacts.set_email_status(ws, contact, status, detail=detail)
 
 
 def results(ws, run):
