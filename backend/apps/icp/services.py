@@ -385,7 +385,7 @@ def _embeddings_for(ws, rows):
     """Cached on the company; recomputed only when its text or the embedder changes."""
     embedder = get_embedder()
     texts = [company_text(_company_dict(c)) for c in rows]
-    keys = [f"{embedder.name}:{hashlib.sha1(t.encode()).hexdigest()[:16]}" for t in texts]
+    keys = [f"{embedder.name}:{hashlib.sha1(t.encode(), usedforsecurity=False).hexdigest()[:16]}" for t in texts]
     missing = [i for i, c in enumerate(rows) if c.embedding_model != keys[i] or c.embedding is None]
     if missing:
         for i, vector in zip(missing, embedder.embed([texts[i] for i in missing])):
