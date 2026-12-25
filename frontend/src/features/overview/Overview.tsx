@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { workspaceHref } from "@/app/paths";
 import { hasRoute } from "@/app/registry";
 import { useWorkspace } from "@/auth/workspace";
-import { Button, PageHeader, Panel, PipelineRibbon } from "@/components/ui";
+import { Button, ErrorState, PageHeader, Panel, PipelineRibbon } from "@/components/ui";
 import { api, wsPath, type Params } from "@/lib/api";
 
 /** Record count from a list endpoint; null when it cannot be read. */
@@ -26,21 +26,22 @@ export default function Overview() {
   const ws = useWorkspace();
   const icps = useCount("icps");
   const leads = useCount("leads");
-  const verified = useCount("contacts", { email_status: "valid" });
-  const contacted = useCount("leads", { status: "contacted" });
-  const replied = useCount("leads", { status: "replied" });
-  const deals = useCount("deals");
   const mailboxes = useCount("mailboxes");
+  const overview = useQuery({
+    queryKey: ["ws", ws.id, "analytics", "overview"],
+    queryFn: ({ signal }) => api.get<{ ribbon: { key: string; label: string; count: number }[] }>(wsPath(ws.id, "analytics/overview"), undefined, signal),
+  });
   const link = (path: string) => (hasRoute(path) ? workspaceHref(ws.id, path) : undefined);
+  const count = (key: string) => overview.data?.ribbon.find((s) => s.key === key)?.count ?? null;
 
   const stages = [
-    { key: "icp", label: "ICPs", ...icps, to: link("icps") },
-    { key: "leads", label: "Leads", ...leads, to: link("leads") },
-    { key: "verified", label: "Verified", ...verified, to: link("contacts") },
-    { key: "contacted", label: "Contacted", ...contacted, to: link("leads") && `${link("leads")}?status=contacted` },
-    { key: "replied", label: "Replied", ...replied, to: link("inbox") },
-    { key: "deals", label: "Deals", ...deals, to: link("pipeline") },
-  ];
+    { key: "icps", label: "ICPs", to: link("icps") },
+    { key: "leads", label: "Leads", to: link("leads") },
+    { key: "verified", label: "Verified", to: link("contacts") },
+    { key: "contacted", label: "Contacted", to: link("leads") && `${link("leads")}?status=contacted` },
+    { key: "replied", label: "Replied", to: link("inbox") },
+    { key: "deals", label: "Deals", to: link("pipeline") },
+  ].map((s) => ({ ...s, count: count(s.key), loading: overview.isPending }));
 
   const setup = [
     { done: Boolean(ws.postal_address && ws.sender_identity), title: "Add your sender identity and postal address",
@@ -54,6 +55,7 @@ export default function Overview() {
   return (
     <>
       <PageHeader title="Overview" description={`Where ${ws.name} stands, from first fit to closed deal.`} />
+      {overview.isError && <ErrorState error={overview.error} onRetry={() => void overview.refetch()} className="px-0 pt-0" />}
       <PipelineRibbon stages={stages} animate />
       <Panel className="mt-6 max-w-3xl" flush
         title={remaining ? "Finish setting up" : "Setup complete"}
