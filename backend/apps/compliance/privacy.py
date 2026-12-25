@@ -46,10 +46,12 @@ def process(ws, email, kind, actor):
 
 def apply_retention(ws):
     from apps.channels import services as channels
+    from apps.contacts import services as contacts
     from apps.inbox import services as inbox
     from apps.sending import services as sending
     before = timezone.now() - timedelta(days=ws.retention_days)
     removed = inbox.purge(ws, before) + channels.purge(ws, before) + sending.redact_contact(ws, before=before)
+    removed += contacts.purge_stale(ws, before)
     DataSubjectRequest.objects.filter(workspace_id=ws.id, created_at__lt=before).update(result=None)
     if removed:
         log.info("retention removed %s records for workspace %s", removed, ws.id)

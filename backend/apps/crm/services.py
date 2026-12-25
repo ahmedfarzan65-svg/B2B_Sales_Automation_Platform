@@ -450,3 +450,8 @@ def merge_contact(ws, from_contact_id, to_contact_id):
     for model in (Note, Activity):
         model.objects.filter(workspace_id=ws.id, entity_type="contact", entity_id=from_contact_id) \
             .update(entity_id=to_contact_id)
+
+
+def contact_ids_on_deals(ws):
+    """Contacts that are part of a deal; retention keeps them while the deal record exists."""
+    return list(DealContact.objects.filter(workspace_id=ws.id).values_list("contact_id", flat=True).distinct())

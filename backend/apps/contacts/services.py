@@ -341,3 +341,18 @@ def bulk_create_new(ws, items, *, provider, confidence=0.8):
     Contact.objects.bulk_create(contacts, batch_size=1000)
     companies.save_provenance(rows)
     return contacts
+
+
+def purge_stale(ws, before) -> int:
+    """FR-CMP-07: remove people untouched since `before`, unless they belong to a deal.
+    Suppression entries live in compliance and survive, so opt-outs are still honoured."""
+    from apps.crm.services import contact_ids_on_deals
+    stale = list(Contact.objects.filter(workspace_id=ws.id, updated_at__lt=before)
+                 .exclude(id__in=contact_ids_on_deals(ws))
+                 .exclude(leads__updated_at__gte=before).values_list("id", flat=True)[:5000])
+    if not stale:
+        return 0
+    companies.delete_provenance(ws, "contact", stale)
+    Contact.objects.filter(workspace_id=ws.id, id__in=stale).delete()
+    cache.invalidate(ws.id, "leads")
+    return len(stale)
