@@ -2,7 +2,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Link } from "react-router";
 
 import { formatDate, humanize } from "@/lib/format";
-import { EmailBadge, LeadStatusBadge, Score } from "../prospecting/bits";
+import { LeadStatusBadge, Score, EmailWithStatus } from "../prospecting/bits";
 import { leadName, type Lead } from "../prospecting/types";
 
 /** Shared by the lead grid and list contents. */
@@ -11,8 +11,8 @@ export const leadColumns = (base: string): ColumnDef<Lead>[] => [
     <Link to={`${base}/leads/${row.original.id}`} onClick={(e) => e.stopPropagation()} className="font-medium text-accent hover:underline">{leadName(row.original)}</Link> },
   { id: "company", header: "Company", meta: { sortKey: "company" }, cell: ({ row }) => row.original.company?.name ?? "–" },
   { id: "title", header: "Job title", cell: ({ row }) => row.original.contact?.job_title || "–" },
-  { id: "email", header: "Email", cell: ({ row: { original: l } }) => (l.contact?.email
-    ? <span className="inline-flex items-center gap-2">{l.contact.email}<EmailBadge status={l.contact.email_status} /></span> : "–") },
+  { id: "email", header: "Email", meta: { className: "max-w-[28rem]" }, cell: ({ row: { original: l } }) => (l.contact?.email
+    ? <EmailWithStatus email={l.contact.email} status={l.contact.email_status} /> : "–") },
   { id: "status", header: "Status", meta: { sortKey: "status" }, cell: ({ row }) => <LeadStatusBadge status={row.original.status} /> },
   { id: "score", header: "Score", meta: { sortKey: "score" }, cell: ({ row }) => <Score value={row.original.score} /> },
   { id: "fit", header: "ICP fit", meta: { sortKey: "fit_score" }, cell: ({ row }) => <Score value={row.original.fit_score} label="ICP fit" /> },

@@ -1,3 +1,4 @@
+import { ScrollEdges } from "./ScrollEdges";
 /** Server-driven grid: sorting, search, filters, paging, column visibility, selection, virtual rows. */
 import {
   flexRender, getCoreRowModel, useReactTable,
@@ -58,6 +59,8 @@ export interface DataTableProps<T> {
 }
 
 const ROW = 44;
+// Row actions stay in view while the other columns scroll. Not on phones, where they would cover the table.
+const PINNED = "sm:sticky sm:right-0";
 const VIRTUAL_FROM = 60;
 
 export function DataTable<T>({ label, columns, rows, meta, state, getRowId, loading, fetching, error, onRetry,
@@ -121,7 +124,7 @@ export function DataTable<T>({ label, columns, rows, meta, state, getRowId, load
             {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         ))}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center gap-2">
           {toolbar}
           {hideable.length > 0 && (
             <Menu trigger={<Button size="md"><Columns3 />Columns</Button>}>
@@ -147,6 +150,7 @@ export function DataTable<T>({ label, columns, rows, meta, state, getRowId, load
       {error ? (
         <ErrorState error={error} onRetry={onRetry} />
       ) : (
+        <ScrollEdges target={scroller} pinnedRight={leaf.some((c) => c.id === "actions")}>
         <div ref={scroller} className={cn("max-h-[65vh] overflow-auto", fetching && !loading && "opacity-70")}
           // Keyboard users must be able to scroll a wide or long table.
           // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
@@ -170,7 +174,7 @@ export function DataTable<T>({ label, columns, rows, meta, state, getRowId, load
                   const Icon = asc ? ArrowUp : desc ? ArrowDown : ChevronsUpDown;
                   return (
                     <th key={h.id} scope="col" aria-sort={m?.sortKey ? (asc ? "ascending" : desc ? "descending" : "none") : undefined}
-                      className={cn("h-9 whitespace-nowrap px-3 text-[13px] font-medium text-muted", m?.align === "right" && "text-right", m?.className)}>
+                      className={cn("h-9 whitespace-nowrap px-3 text-[13px] font-medium text-muted", m?.align === "right" && "text-right", m?.className, h.column.id === "actions" && PINNED, h.column.id === "actions" && "sm:bg-paper")}>
                       {m?.sortKey ? (
                         <button type="button" className="inline-flex items-center gap-1 hover:text-ink"
                           onClick={() => state.set({ ordering: asc ? `-${m.sortKey}` : m.sortKey })}>
@@ -208,7 +212,13 @@ export function DataTable<T>({ label, columns, rows, meta, state, getRowId, load
                       )}
                       {row.getVisibleCells().map((cell) => (
                         <td key={cell.id}
-                          className={cn("h-11 max-w-80 truncate px-3", cell.column.columnDef.meta?.align === "right" && "text-right", cell.column.columnDef.meta?.className)}>
+                          // Anything the cell has to shorten stays readable on hover.
+                          onMouseEnter={(e) => {
+                            const td = e.currentTarget;
+                            if (td.scrollWidth > td.clientWidth) td.title = td.textContent ?? "";
+                          }}
+                          className={cn("h-11 max-w-60 truncate px-3", cell.column.columnDef.meta?.align === "right" && "text-right", cell.column.columnDef.meta?.className,
+                            cell.column.id === "actions" && cn(PINNED, "sm:bg-surface"))}>
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       ))}
@@ -220,6 +230,7 @@ export function DataTable<T>({ label, columns, rows, meta, state, getRowId, load
             </tbody>
           </table>
         </div>
+        </ScrollEdges>
       )}
 
       {!error && !loading && tableRows.length === 0 && (

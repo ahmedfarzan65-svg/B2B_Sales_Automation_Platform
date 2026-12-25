@@ -43,8 +43,8 @@ export function RampPanel({ mailboxes }: { mailboxes: { id: string; email: strin
     <Panel title="Warm-up ramp projection" description="Daily sending cap by day. Leave a box empty to use the mailbox's own setting. Nothing is saved.">
       {!mailbox ? <p className="text-muted">Connect a mailbox to project its ramp.</p> : (
         <div className="flex flex-col gap-3">
-          <div className="grid gap-3 sm:grid-cols-5">
-            <SelectField label="Mailbox" value={mailbox} onChange={(e) => setPicked(e.target.value)} options={mailboxes.map((m) => ({ value: m.id, label: m.email }))} />
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <SelectField label="Mailbox" className="min-w-0 sm:col-span-2 lg:col-span-2" value={mailbox} onChange={(e) => setPicked(e.target.value)} options={mailboxes.map((m) => ({ value: m.id, label: m.email }))} />
             {field("warmup_start", "Start per day", p?.warmup_start)}
             {field("warmup_step", "Added each day", p?.warmup_step)}
             {field("daily_limit", "Daily limit", p?.daily_limit)}

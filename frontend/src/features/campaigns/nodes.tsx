@@ -43,7 +43,7 @@ export function StepNodeView({ data: { step, errors }, selected }: NodeProps<Ste
             {NODE_LABEL[step.type]}
             {!small && <span className="text-xs font-normal text-muted">{step.id}</span>}
           </p>
-          <p className="truncate text-[13px] text-muted">{summarise(step)}</p>
+          <p className="truncate text-[13px] text-muted" title={summarise(step)}>{summarise(step)}</p>
         </div>
       </div>
       {errors.length > 0 && (

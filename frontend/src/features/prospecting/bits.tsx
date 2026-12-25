@@ -8,6 +8,14 @@ const EMAIL_LABEL: Record<EmailStatus, string> = { valid: "Verified", risky: "Ri
 export const EmailBadge = ({ status }: { status: EmailStatus }) =>
   <Badge tone={EMAIL_TONE[status]}>{EMAIL_LABEL[status]}</Badge>;
 
+/** Email in a table cell. The status tag comes first, so a long address or a narrow screen never hides it. */
+export const EmailWithStatus = ({ email, status }: { email: string; status: EmailStatus }) => (
+  <span className="flex items-center gap-2">
+    <span className="w-24 shrink-0"><EmailBadge status={status} /></span>
+    <span className="max-w-64 truncate" title={email}>{email}</span>
+  </span>
+);
+
 const LEAD_TONE: Record<LeadStatus, Tone> = {
   new: "neutral", contacted: "accent", replied: "accent", won: "success", lost: "warning", suppressed: "danger",
 };

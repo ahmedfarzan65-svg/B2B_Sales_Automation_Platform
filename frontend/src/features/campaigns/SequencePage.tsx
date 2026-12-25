@@ -182,7 +182,7 @@ export function SequenceEditor({ campaign }: { campaign: CampaignDetail }) {
                     <span className={cn("grid size-7 shrink-0 place-items-center rounded-control", NODE_STYLE[n.type].tile)}><Icon className="size-4" aria-hidden /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{NODE_LABEL[n.type]} <span className="text-xs font-normal text-muted">{n.id}</span></span>
-                      <span className="block truncate text-[13px] text-muted">{summarise(n)}</span>
+                      <span className="block truncate text-[13px] text-muted" title={summarise(n)}>{summarise(n)}</span>
                       {errors && <span className="block text-[13px] text-danger">{errors.join(" ")}</span>}
                     </span>
                   </button>

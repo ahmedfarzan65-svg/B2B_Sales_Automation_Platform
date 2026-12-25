@@ -12,12 +12,14 @@ export function StatFigure({ label, value, note, loading, className }: {
   className?: string;
 }) {
   return (
-    <div className={cn("min-w-0 px-5 py-3", className)}>
+    <div className={cn("min-w-0 px-4 py-3 sm:px-5", className)}>
       <dt className="text-[13px] text-muted">{label}</dt>
       <dd>
         {loading
           ? <Skeleton className="mt-2 h-7 w-20" />
-          : <span className="tabular block truncate font-serif text-[28px] font-semibold leading-tight">
+          : <span className={cn("tabular block break-words font-serif font-semibold leading-tight",
+              // A long amount gets smaller type instead of breaking in the middle of the number.
+              String(value ?? "").length > 11 ? "text-base sm:text-lg xl:text-xl" : "text-2xl xl:text-[28px]")}>
               {typeof value === "string" ? value : formatNumber(value)}
             </span>}
         {note && <span className="block text-[13px] text-muted">{note}</span>}

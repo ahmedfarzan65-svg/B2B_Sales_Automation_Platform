@@ -2,7 +2,7 @@ import type { Tone } from "@/components/ui";
 
 export type Tier = "advisor" | "supervised" | "autonomous";
 export const TIER_HELP: Record<Tier, string> = {
-  advisor: "Advisor: suggests only, changes nothing",
+  advisor: "Advisor: suggests only",
   supervised: "Supervised: each change waits for your approval",
   autonomous: "Autonomous: allowed action types run without asking",
 };

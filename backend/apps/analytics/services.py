@@ -88,12 +88,13 @@ def funnel(ws):
         steps = [("leads", "Leads", sum(status.values())),
                  ("contacted", "Contacted", replied + status.get("contacted", 0) + status.get("lost", 0)),
                  ("replied", "Replied", replied),
-                 ("deals", "Deals", crm.deal_count(ws)),
+                 ("deals", "Deals", leads.count_in_deals(ws, crm.contact_ids_on_deals(ws))),
                  ("won", "Won", status.get("won", 0))]
         out, previous = [], None
         for key, label, count in steps:
             out.append({"key": key, "label": label, "count": count,
-                        "conversion": None if previous is None else _rate(count, previous)})
+                        # A deal can be opened for someone who never replied; a share above 100% would mean nothing.
+                        "conversion": None if previous is None or count > previous else _rate(count, previous)})
             previous = count
         return {"stages": out, "lost": status.get("lost", 0), "suppressed": status.get("suppressed", 0)}
     return remember(ws.id, "analytics", "funnel", TTL, build)

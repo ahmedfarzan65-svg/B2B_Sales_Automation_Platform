@@ -404,3 +404,8 @@ def export_tables(ws):
     return {
         "leads": rows(m.Lead, ws, "company contact icp_version owner status fit_score engagement_score score tags source updated_at"),
     }
+
+
+def count_in_deals(ws, contact_ids):
+    """Leads that reached the deal stage: their contact is on a deal, or they were won."""
+    return Lead.objects.filter(Q(contact_id__in=contact_ids) | Q(status="won"), workspace_id=ws.id).count()
