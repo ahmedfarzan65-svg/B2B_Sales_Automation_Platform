@@ -3,6 +3,7 @@ import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-quer
 import { useWorkspace } from "@/auth/workspace";
 import { toast } from "@/components/ui";
 import { api, errorMessage, wsPath, type Page } from "@/lib/api";
+import { celebrate } from "@/lib/celebrate";
 import type { Deal, Stage } from "./types";
 
 /** Optimistic stage move; the server refuses if someone else moved the deal first. */
@@ -23,6 +24,11 @@ export function useMoveDeal(listKey: QueryKey) {
     onError: (error, _vars, context) => {
       if (context?.previous) qc.setQueryData(listKey, context.previous);
       toast.error("Deal not moved", errorMessage(error));
+    },
+    onSuccess: (_data, { deal, stage }) => {
+      if (stage.kind !== "won" || deal.stage.kind === "won") return;
+      celebrate();
+      toast.success("Deal won", deal.name);
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["ws", ws.id] }),
   });

@@ -186,7 +186,8 @@ export function DataTable<T>({ label, columns, rows, meta, state, getRowId, load
                 })}
               </tr>
             </thead>
-            <tbody>
+            {/* Not for virtual rows: they mount while scrolling, and scrolling should not animate. */}
+            <tbody className={virtual || loading ? undefined : "rows-in"}>
               {loading ? (
                 Array.from({ length: 8 }, (_, i) => (
                   <tr key={i} className="border-b border-line">

@@ -334,7 +334,8 @@ Character: an operations desk for sales teams; calm, precise, classic.
 - Spacing on a 4 px grid (4, 8, 12, 16, 24, 32). Radius 4 px controls, 8 px panels. Borders over shadows; overlays get one soft shadow.
 - Signature: pipeline ribbon (ICP, Leads, Verified, Contacted, Replied, Deals) with live counts, each a link to the filtered list.
 - Forbidden: neon, gradients, glows, glassmorphism, all-caps eyebrow labels, emoji, card grids of identical boxes, decorative animation, generic filler dashboards.
-- Motion: 150 to 200 ms answering user actions; one ribbon draw on overview load; honour `prefers-reduced-motion`.
+- Motion (revised 2026-12-25 at the owner's request for a livelier product): motion shows what arrived, changed or was pressed. Pages, rows and figures arrive once (200 to 700 ms), buttons press, charts draw once, a deal moved to Won gets one short burst, and the sign-in screens show leads travelling the pipeline. Everything stops under `prefers-reduced-motion`.
+- Themes: light and dark share the same token roles in `styles.css`; the choice follows the system until changed in the top bar. Still no neon, glows or decorative gradients.
 - Copy: sentence case, plain verbs ("Schedule campaign"). Errors say what happened and what to do, with the request ID.
 
 ### Responsive

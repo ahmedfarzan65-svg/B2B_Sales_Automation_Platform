@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { Button, chartAxis, chartGrid, chartTooltip } from "@/components/ui";
+import { motionAllowed } from "@/lib/motion";
 import { formatDate, formatNumber, humanize } from "@/lib/format";
 import type { Daily, FunnelData } from "./types";
 
@@ -64,8 +65,8 @@ export function DailyChart({ daily, compact }: { daily: Daily[]; compact?: boole
                 <CartesianGrid {...chartGrid} />
                 <XAxis dataKey="date" {...chartAxis} tickFormatter={(v: string) => v.slice(5)} minTickGap={24} />
                 <YAxis {...chartAxis} axisLine={false} allowDecimals={false} />
-                <Tooltip {...chartTooltip} cursor={{ fill: "#E6F0F1" }} labelFormatter={(v) => formatDate(String(v))} />
-                <Bar dataKey={key} name={label} fill="#0E6A70" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Tooltip {...chartTooltip} cursor={{ fill: "var(--color-accent-soft)" }} labelFormatter={(v) => formatDate(String(v))} />
+                <Bar dataKey={key} name={label} fill="var(--color-accent)" radius={[4, 4, 0, 0]} isAnimationActive={motionAllowed()} animationDuration={700} />
               </BarChart>
             </ResponsiveContainer>
           </div>

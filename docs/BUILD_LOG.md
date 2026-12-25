@@ -23,8 +23,8 @@ Requirement-by-requirement status is in `TRACEABILITY.md`.
 ## Checks run on this machine
 | Check | Result |
 |---|---|
-| Backend tests, including 10,000-send fault injection | 266 passed, 1 opt-in benchmark skipped (passes when run alone) |
-| Frontend types, lint, unit tests | clean; 40 passed |
+| Backend tests, including 10,000-send fault injection | 289 passed, 1 opt-in benchmark skipped (passes when run alone) |
+| Frontend types, lint, unit tests | clean; 47 passed |
 | Browser journey, register to analytics, and 375 px overflow | passed |
 | `npm audit`, `pip-audit` | no known vulnerabilities |
 | `bandit` | two findings reviewed: cache-key hash (marked non-security), SQL built from fixed table names |

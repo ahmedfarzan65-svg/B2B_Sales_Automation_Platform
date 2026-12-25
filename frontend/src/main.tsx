@@ -13,7 +13,9 @@ import { RouterProvider } from "react-router/dom";
 import { createRouter } from "@/app/router";
 import { Toaster } from "@/components/ui/Toaster";
 import { createQueryClient } from "@/lib/queryClient";
+import { applyTheme } from "@/lib/theme";
 
+applyTheme();
 const queryClient = createQueryClient();
 
 createRoot(document.getElementById("root")!).render(

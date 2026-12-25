@@ -327,10 +327,10 @@ app's `tests/` folder. "Sandbox" means a local stand-in, not the real provider.
 
 | Check | Result on 2026-12-25 (Windows 11, local) |
 |---|---|
-| Backend `pytest` | 266 passed, 1 skipped (the opt-in benchmark, run separately: passed) |
+| Backend `pytest` | 289 passed, 1 skipped (the opt-in benchmark, run separately: passed) |
 | `makemigrations --check` | No changes |
 | Frontend `tsc --noEmit`, `npm run lint` | Clean |
-| Frontend `npm test` | 40 passed in 8 files |
+| Frontend `npm test` | 47 passed in 9 files |
 | Playwright journey (`e2e/`) | 19 passed against local API, worker and Vite |
 
 ## Counts

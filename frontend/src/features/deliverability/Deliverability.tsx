@@ -8,6 +8,7 @@ import {
   Badge, Button, chartAxis, chartColors, chartGrid, chartTooltip, ConfirmDialog, Dialog, EmptyState, ErrorState, FigureStrip, FormError,
   LoadingBlock, PageHeader, Panel, SelectField, StatFigure, TextareaField, TextField, toast,
 } from "@/components/ui";
+import { motionAllowed } from "@/lib/motion";
 import { api, errorMessage, wsPath } from "@/lib/api";
 import { formatDate, formatNumber, humanize } from "@/lib/format";
 import { Blocklist, type BlocklistState } from "./Blocklist";
@@ -92,9 +93,9 @@ export default function Deliverability() {
                     <YAxis {...chartAxis} allowDecimals={false} />
                     <Tooltip {...chartTooltip} />
                     <Legend />
-                    <Bar dataKey="sent" name="Sent" fill={chartColors[0]} isAnimationActive={false} />
-                    <Bar dataKey="replied" name="Replied" fill={chartColors[3]} isAnimationActive={false} />
-                    <Bar dataKey="bounced" name="Bounced" fill={chartColors[4]} isAnimationActive={false} />
+                    <Bar dataKey="sent" name="Sent" fill={chartColors[0]} isAnimationActive={motionAllowed()} animationDuration={700} />
+                    <Bar dataKey="replied" name="Replied" fill={chartColors[3]} isAnimationActive={motionAllowed()} animationDuration={700} />
+                    <Bar dataKey="bounced" name="Bounced" fill={chartColors[4]} isAnimationActive={motionAllowed()} animationDuration={700} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -182,7 +183,7 @@ function MailboxHealth({ box, policy, minimum }: { box: BoxSummary; policy: Poli
                     <LineChart data={h!.history}>
                       <YAxis domain={[0, 100]} hide />
                       <Tooltip {...chartTooltip} labelFormatter={() => ""} />
-                      <Line dataKey="score" name="Score" stroke={chartColors[0]} strokeWidth={2} dot={false} isAnimationActive={false} />
+                      <Line dataKey="score" name="Score" stroke={chartColors[0]} strokeWidth={2} dot={false} isAnimationActive={motionAllowed()} animationDuration={700} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>

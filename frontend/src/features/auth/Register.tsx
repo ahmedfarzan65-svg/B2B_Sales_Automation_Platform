@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { Link, useSearchParams } from "react-router";
 import { z } from "zod";
 
@@ -8,6 +8,7 @@ import { Button, FormError, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
 import { applyApiError } from "@/lib/forms";
 import { AuthFrame, DevLink, linkClass } from "./AuthFrame";
+import { PasswordField } from "./PasswordField";
 import { email, newPassword } from "./schemas";
 
 const schema = z.object({
@@ -26,6 +27,7 @@ export default function Register() {
     defaultValues: { full_name: "", email: search.get("email") ?? "", password: "" },
   });
   const errors = form.formState.errors;
+  const password = useWatch({ control: form.control, name: "password" });
   const register = useMutation({
     mutationFn: (v: Values) => api.post<{ dev_token?: string }>("/auth/register", v),
     onError: (e) => applyApiError(form, e),
@@ -47,8 +49,7 @@ export default function Register() {
         <FormError message={errors.root?.message} />
         <TextField label="Full name" autoComplete="name" error={errors.full_name?.message} {...form.register("full_name")} />
         <TextField label="Work email" type="email" autoComplete="email" error={errors.email?.message} {...form.register("email")} />
-        <TextField label="Password" type="password" autoComplete="new-password" hint="At least 10 characters, not a common password."
-          error={errors.password?.message} {...form.register("password")} />
+        <PasswordField meter autoComplete="new-password" value={password} error={errors.password?.message} {...form.register("password")} />
         <Button type="submit" variant="primary" size="lg" loading={register.isPending}>Create account</Button>
       </form>
     </AuthFrame>

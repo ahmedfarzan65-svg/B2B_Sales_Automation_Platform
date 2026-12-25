@@ -1,15 +1,8 @@
 import { useEffect, type ReactNode } from "react";
 
 import { Brand } from "@/app/Brand";
-
-const STAGES = [
-  ["ICP", "Describe who you sell to"],
-  ["Leads", "Build a list that fits"],
-  ["Verified", "Check every address"],
-  ["Contacted", "Send within your limits"],
-  ["Replied", "Sort what comes back"],
-  ["Deals", "Move them to close"],
-] as const;
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { FlowScene } from "./FlowScene";
 
 export function AuthFrame({ title, intro, children, footer }: {
   title: string;
@@ -25,29 +18,17 @@ export function AuthFrame({ title, intro, children, footer }: {
       <aside className="on-navy flex flex-col justify-between gap-8 bg-navy px-6 py-4 text-white lg:p-12">
         <Brand />
         <div className="hidden lg:block">
-          <p className="max-w-sm font-serif text-[28px] font-semibold leading-snug">
+          <p className="anim-rise max-w-sm font-serif text-[28px] font-semibold leading-snug">
             One line from your ideal customer to a signed deal.
           </p>
-          <ol className="mt-8 flex max-w-sm flex-col">
-            {STAGES.map(([name, what], i) => (
-              <li key={name} className="flex gap-4 border-t border-navy-line py-3">
-                <span aria-hidden className="mt-1 h-3.5 w-9 shrink-0"
-                  style={{
-                    background: "#3E9AA0",
-                    opacity: 0.4 + i * 0.12,
-                    clipPath: "polygon(0 0, 75% 0, 100% 50%, 75% 100%, 0 100%, 25% 50%)",
-                    marginLeft: i * 6,
-                    marginRight: (STAGES.length - 1 - i) * 6,
-                  }} />
-                <span><strong className="block font-semibold">{name}</strong><span className="text-navy-muted">{what}</span></span>
-              </li>
-            ))}
-          </ol>
+          <div className="mt-8"><FlowScene /></div>
         </div>
         <p className="hidden text-[13px] text-navy-muted lg:block">Every send is checked against consent, suppression and caps.</p>
       </aside>
-      <main className="flex items-start justify-center px-5 py-10 lg:items-center">
-        <div className="w-full max-w-sm">
+      <main className="relative flex items-start justify-center px-5 py-10 lg:items-center">
+        <ThemeToggle className="absolute right-3 top-3" />
+        {/* Keyed by title so each step of a flow arrives in turn. */}
+        <div key={title} className="stagger w-full max-w-sm">
           <h1 className="text-[28px]">{title}</h1>
           {intro && <div className="mt-2 text-muted">{intro}</div>}
           <div className="mt-6 flex flex-col gap-4">{children}</div>
