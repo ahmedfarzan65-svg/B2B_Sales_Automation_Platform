@@ -1,0 +1,45 @@
+"""KillSwitchService, feature flags and operational alerts."""
+from django.core.cache import cache
+from django.utils import timezone
+
+from shared.db import platform_context
+
+from .models import FeatureFlag, JobAlert, PlatformSetting
+
+KILL = "kill_switch"
+
+
+def kill_switch_active():
+    """Read from the database every time: a stop must take effect immediately (FR-ADM-04)."""
+    row = PlatformSetting.objects.filter(key=KILL).first()
+    return bool(row and row.value.get("active"))
+
+
+def set_kill_switch(active, reason, actor):
+    from apps.audit.services import record
+    PlatformSetting.objects.update_or_create(key=KILL, defaults={"value": {
+        "active": bool(active), "reason": reason, "at": timezone.now().isoformat()}})
+    record(None, actor, "platform.kill_switch.on" if active else "platform.kill_switch.off",
+           metadata={"reason": reason}, actor_type="staff")
+
+
+def kill_switch_state():
+    row = PlatformSetting.objects.filter(key=KILL).first()
+    return row.value if row else {"active": False, "reason": ""}
+
+
+def feature_enabled(workspace, key, default=True):
+    def load():
+        row = FeatureFlag.objects.filter(workspace_id=workspace.id, key=key).first()
+        return default if row is None else row.enabled
+    return cache.get_or_set(f"flag:{workspace.id}:{key}:{default}", load, 15)
+
+
+def alert(workspace_id, source, message):
+    with platform_context():
+        return JobAlert.objects.create(workspace_id=workspace_id, source=source, message=message[:500])
+
+
+def is_staff(user):
+    staff = getattr(user, "staff", None) if user.is_authenticated else None
+    return bool(staff and staff.status == "active")
