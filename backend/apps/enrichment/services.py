@@ -598,3 +598,14 @@ def purge_expired(ws):
                                  ).update(status="failed", completed_at=now)
     removed = EnrichmentCache.objects.filter(workspace_id=ws.id, expires_at__lt=now).delete()[0]
     return removed + EnrichmentEstimate.objects.filter(workspace_id=ws.id, expires_at__lt=now).delete()[0]
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "enrichment_runs": rows(m.EnrichmentRun, ws, "created_by status fields lead_ids actual_cost processed total started_at completed_at"),
+        "enrichment_results": rows(m.EnrichmentResult, ws, "run lead provider result status cost"),
+    }

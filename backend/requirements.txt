@@ -79,6 +79,8 @@ psycopg==3.3.11
     # via -r backend/requirements.in
 psycopg-binary==3.3.11 ; implementation_name != 'pypy'
     # via psycopg
+psycopg-pool==3.3.4
+    # via psycopg
 pycparser==3.12 ; implementation_name != 'PyPy'
     # via cffi
 pyotp==2.12.5
@@ -112,6 +114,7 @@ typing-extensions==4.16.0
     #   beautifulsoup4
     #   click-repl
     #   psycopg
+    #   psycopg-pool
     #   referencing
 tzdata==2026.6 ; sys_platform == 'win32'
     # via
@@ -132,6 +135,8 @@ vine==5.1.0
     #   amqp
     #   celery
     #   kombu
+waitress==3.0.2
+    # via -r backend/requirements.in
 wcwidth==0.9.6
     # via prompt-toolkit
 whitenoise==6.12.0

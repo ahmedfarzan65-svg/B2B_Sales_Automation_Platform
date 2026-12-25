@@ -52,9 +52,39 @@ def unsuppress(workspace, entry, actor, request=None):
 
 
 def suppress_globally(email, reason, source):
+    """Returns (entry, created)."""
     with platform_context():
-        SuppressionEntry.objects.get_or_create(workspace=None, email=normalize(email),
-                                               defaults={"reason": reason, "source": source})
+        return SuppressionEntry.objects.get_or_create(workspace=None, email=normalize(email),
+                                                      defaults={"reason": reason, "source": source})
+
+
+def global_entries():
+    """Addresses no workspace may email."""
+    return SuppressionEntry.objects.filter(workspace__isnull=True).order_by("-created_at")
+
+
+def add_global(email, actor, request=None):
+    from apps.audit.services import record
+    entry, created = suppress_globally(email, "manual", "platform_staff")
+    if created:
+        record(None, actor, "platform.address_suppressed", entry, {"entry_id": str(entry.id)}, request,
+               actor_type="staff")
+    return entry
+
+
+def remove_global(entry_id, actor, request=None):
+    """Only entries staff added by hand: an opt-out or complaint stays."""
+    from apps.audit.services import record
+    from shared.errors import NotFound, RuleFailed
+    with platform_context():
+        entry = global_entries().filter(id=entry_id).first()
+        if entry is None:
+            raise NotFound()
+        if entry.reason != "manual":
+            raise RuleFailed("Opt-outs, bounces and complaints cannot be removed.")
+        record(None, actor, "platform.address_unsuppressed", entry, {"entry_id": str(entry.id)}, request,
+               actor_type="staff")
+        entry.delete()
 
 
 def unsubscribe_token(workspace_id, email):
@@ -73,3 +103,14 @@ def flag_abuse(workspace, kind, detail):
     flag, _ = AbuseFlag.objects.update_or_create(workspace_id=workspace.id, kind=kind[:30], status="open",
                                                  defaults={"detail": detail})
     return flag
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "suppressions": rows(m.SuppressionEntry, ws, "email reason source"),
+        "data_subject_requests": rows(m.DataSubjectRequest, ws, "contact_email kind status requested_by completed_at"),
+    }

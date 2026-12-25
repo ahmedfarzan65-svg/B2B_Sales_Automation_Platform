@@ -14,7 +14,11 @@ from shared.csvsafe import cell
 from shared.errors import Invalid
 from shared.mail import send_system
 
+from .stats import fisher_two_sided
+
 TTL = 60
+MIN_PER_VARIANT = 30
+ALPHA = 0.05
 DIMENSIONS = ("mailbox", "template", "campaign", "variant", "icp", "provider")
 REPORTS = ("campaigns", "funnel", "breakdowns", "daily")
 WIDGETS = {
@@ -117,6 +121,74 @@ def breakdown(ws, by):
                     for r in sending.breakdown(ws, by)]
         return {"by": by, "rows": rows}
     return remember(ws.id, "analytics", f"breakdown:{by}", TTL, build)
+
+
+def experiments(ws):
+    """A/B reply-rate comparison for every campaign step that has two or more variants."""
+    def build():
+        from apps.sending import services as sending
+
+        steps = {}
+        for row in sending.variant_results(ws):
+            key = row["variant"].split(":")[0]
+            if not 0 < len(key) <= 3:  # only A/B keys; "manual" and friends are template labels
+                continue
+            step = steps.setdefault((str(row["campaign_id"]), row["node_id"]),
+                                    {"campaign": row["campaign__name"], "variants": {}})
+            totals = step["variants"].setdefault(key, [0, 0])
+            totals[0] += row["n_sent"]
+            totals[1] += row["n_replied"]
+        out = []
+        for (campaign_id, node_id), step in steps.items():
+            found = sorted(step["variants"].items())
+            if len(found) < 2:
+                continue
+            best_key, (best_sent, best_replied) = max(found, key=lambda v: v[1][1] / v[1][0] if v[1][0] else 0)
+            alpha = ALPHA / (len(found) * (len(found) - 1) / 2)  # Bonferroni over all pairs
+            comparisons = []
+            for key, (sent, replied) in found:
+                if key == best_key:
+                    continue
+                enough = min(sent, best_sent) >= MIN_PER_VARIANT
+                p = fisher_two_sided(best_replied, best_sent, replied, sent) if enough else None
+                comparisons.append({"variant": key, "p_value": None if p is None else round(p, 4),
+                                    "verdict": "not_enough_data" if p is None else
+                                    "significant" if p < alpha else "not_significant"})
+            verdicts = {c["verdict"] for c in comparisons}
+            out.append({"campaign_id": campaign_id, "campaign": step["campaign"], "node_id": node_id,
+                        "leader": best_key, "alpha": round(alpha, 4),
+                        "conclusive": verdicts == {"significant"},
+                        "variants": [{"variant": k, "sent": s, "replied": r, "reply_rate": _rate(r, s)}
+                                     for k, (s, r) in found],
+                        "comparisons": comparisons})
+        return {"min_per_variant": MIN_PER_VARIANT, "tests": sorted(out, key=lambda t: (t["campaign"], t["node_id"]))}
+    return remember(ws.id, "analytics", "experiments", TTL, build)
+
+
+def unit_costs(ws, days=30, other_cost=0):
+    """Cost per lead, reply and meeting request from the data and AI spend recorded in the period."""
+    from apps.ai_gateway.services import cost_since
+    from apps.billing.services import used_since
+    from apps.inbox.services import meeting_requests_since
+    from apps.leads.services import created_since
+    from apps.sending.services import replies_since
+
+    since = timezone.now() - timedelta(days=days)
+    enrichment = float(used_since(ws, "enrichment_usd", since))
+    ai = float(cost_since(ws, since))
+    total = round(enrichment + ai + float(other_cost), 4)
+    counts = {"lead": created_since(ws, since), "reply": replies_since(ws, since),
+              "meeting": meeting_requests_since(ws, since)}
+    return {"days": days, "currency": "USD",
+            "costs": {"enrichment": round(enrichment, 4), "ai": round(ai, 4), "other": float(other_cost),
+                      "total": total},
+            "counts": counts,
+            "per": {k: round(total / n, 4) if n else None for k, n in counts.items()},
+            "notes": ["Enrichment is the spend recorded in the usage ledger. Sandbox providers record simulated "
+                      "prices, not money paid.",
+                      "AI cost is estimated from token counts at list prices.",
+                      "A meeting means a conversation where the reply asked for a meeting, not a held meeting.",
+                      "Subscription, mailbox and staff costs are only included if you enter them."]}
 
 
 def export_csv(ws, report, by="mailbox", days=30):

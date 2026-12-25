@@ -518,3 +518,15 @@ def failed_runs(workspace_id, limit=200):
 def requeue_run(workspace_id, run_id):
     return StrategistRun.objects.filter(workspace_id=workspace_id, id=run_id, status="failed").update(
         status="queued", summary="", completed_at=None)
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "strategist_runs": rows(m.StrategistRun, ws, "actor goal trigger status summary suggestions completed_at"),
+        "approval_requests": rows(m.ApprovalRequest, ws, "run action_type proposed_payload status reviewed_by reviewed_at comment"),
+        "knowledge_documents": rows(m.KnowledgeDocument, ws, "title body"),
+    }

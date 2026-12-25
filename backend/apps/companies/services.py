@@ -549,3 +549,15 @@ def set_column_value(ws, company_id, column_id, value):
     if company:
         company.attributes.setdefault("columns", {})[str(column_id)] = value
         company.save(update_fields=["attributes", "updated_at"])
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "companies": rows(m.Company, ws, "name normalized_domain website_url industry employee_count revenue_band geography description attributes updated_at"),
+        "field_provenance": rows(m.FieldProvenance, ws, "entity_type entity_id field_name provider source_url confidence retrieved_at"),
+        "custom_fields": rows(m.CustomFieldDefinition, ws, "entity_type key label field_type"),
+    }

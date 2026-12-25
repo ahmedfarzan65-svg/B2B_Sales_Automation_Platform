@@ -13,6 +13,7 @@ class ICP(TenantModel):
     description = models.TextField(blank=True)
     created_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
     current_version = models.PositiveIntegerField(default=0)
+    personas = models.JSONField(default=list, blank=True)  # [{name, job_titles[], seniorities[], notes}]
 
     class Meta(TenantModel.Meta):
         db_table = "icp"

@@ -177,3 +177,58 @@ def test_sync_uses_reader_and_advances_cursor(owner, sent, monkeypatch):
     box.refresh_from_db()
     assert box.sync_cursor == "42" and box.last_synced_at
     assert services.sync_mailbox(ws.id, box.id) == 0
+
+
+@pytest.mark.django_db
+def test_draft_reply_is_a_suggestion_and_never_sends(owner, viewer, outsider, sent):
+    ws, box, person, job = sent
+    thread = services.ingest(ws, box, mime.parse(reply_mail(job, "Can we meet next week?")))
+    before = SendJob.objects.count()
+    res = owner.post(f"threads/{thread.id}/draft-reply")
+    assert res.status_code == 200, res.json()
+    data = res.json()["data"]
+    assert data["sandbox"] is True and data["provider"] == "local"
+    assert person.first_name in data["body"] and ws.sender_identity in data["body"]
+    assert SendJob.objects.count() == before
+    assert viewer.post(f"threads/{thread.id}/draft-reply").status_code == 403
+    assert outsider.post(f"threads/{thread.id}/draft-reply").status_code == 404
+
+
+@pytest.mark.django_db
+def test_draft_reply_uses_the_gateway_and_rejects_unusable_output(owner, sent, monkeypatch):
+    from apps.ai_gateway import services as ai
+    ws, box, person, job = sent
+    thread = services.ingest(ws, box, mime.parse(reply_mail(job, "How does pricing work?")))
+    seen = {}
+
+    def fake(ws_, *, purpose, instructions, data, fallback, run_id=None):
+        seen.update(purpose=purpose, data=data)
+        return ai.Result({"body": seen.get("reply")}, "anthropic", "test-model", 5, 0)
+
+    monkeypatch.setattr(ai, "complete", fake)
+    seen["reply"] = "Happy to explain."
+    assert services.draft_reply(ws, thread, owner.user)["body"] == "Happy to explain."
+    assert seen["purpose"] == "reply_draft" and "How does pricing work?" in seen["data"]
+    seen["reply"] = 42
+    out = services.draft_reply(ws, thread, owner.user)
+    assert out["sandbox"] is True and "Thank you" in out["body"]
+
+
+@pytest.mark.django_db
+def test_draft_reply_refused_for_suppressed_address(owner, sent):
+    from apps.compliance.services import suppress
+    ws, box, person, job = sent
+    thread = services.ingest(ws, box, mime.parse(reply_mail(job, "Tell me more.")))
+    suppress(ws, job.to_email, "manual")
+    assert owner.post(f"threads/{thread.id}/draft-reply").status_code == 422
+
+
+@pytest.mark.django_db
+def test_replies_and_meeting_requests_are_counted_for_costs(owner, sent):
+    from datetime import timedelta
+    ws, box, person, job = sent
+    services.ingest(ws, box, mime.parse(reply_mail(job, "Can we book a call next week? Send me a time.")))
+    since = timezone.now() - timedelta(days=30)
+    assert sending.replies_since(ws, since) == 1
+    assert services.meeting_requests_since(ws, since) == 1
+    assert len(sending.variant_results(ws)) == 1

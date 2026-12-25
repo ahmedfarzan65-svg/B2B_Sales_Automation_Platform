@@ -20,4 +20,5 @@ workspace_urlpatterns = [
     path("hooks/<uuid:endpoint_id>", v.HookDetail.as_view()),
     path("hooks/sample/<str:event>", v.HookSample.as_view()),
     path("integrations/hubspot", v.HubSpot.as_view()),
+    path("mcp", v.MCPServer.as_view()),
 ]

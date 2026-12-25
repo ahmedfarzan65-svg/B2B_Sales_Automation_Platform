@@ -18,7 +18,7 @@ class ICPOut(serializers.ModelSerializer):
     class Meta:
         model = ICP
         fields = ["id", "name", "status", "source_type", "website_url", "description", "current_version",
-                  "created_at"]
+                  "personas", "created_at"]
 
 
 class VersionOut(serializers.ModelSerializer):
@@ -69,6 +69,17 @@ class ScoreIn(serializers.Serializer):
 
 class SeedsIn(serializers.Serializer):
     company_ids = serializers.ListField(child=serializers.UUIDField(), max_length=100)
+
+
+class PersonaIn(serializers.Serializer):
+    name = serializers.CharField(max_length=80)
+    job_titles = serializers.ListField(child=serializers.CharField(max_length=80), required=False, max_length=30)
+    seniorities = serializers.ListField(child=serializers.CharField(max_length=80), required=False, max_length=30)
+    notes = serializers.CharField(max_length=500, required=False, allow_blank=True)
+
+
+class PersonasIn(serializers.Serializer):
+    personas = PersonaIn(many=True, max_length=services.MAX_PERSONAS)
 
 
 class LookalikeIn(serializers.Serializer):
@@ -235,6 +246,21 @@ class ICPSeeds(_Base):
             found = services.set_seeds(request.workspace, icp, _data(SeedsIn, request)["company_ids"])
             record(request.workspace, request.user, "icp.seeds_set", icp, {"count": len(found)}, request)
         return Response({"seeds": [{"id": str(c.id), "name": c.name} for c in found]})
+
+
+class ICPPersonas(_Base):
+    @extend_schema(request=PersonasIn)
+    def put(self, request, workspace_id, icp_id):
+        icp = services.require(request.workspace, icp_id)
+        d = _data(PersonasIn, request)
+        return Response({"personas": services.set_personas(request.workspace, icp, d["personas"], request.user)})
+
+
+class ICPMarket(_Base):
+    def get(self, request, workspace_id, icp_id):
+        icp = services.require(request.workspace, icp_id)
+        hit("market-preview", str(request.workspace.id), 120, 3600)
+        return Response(services.market_preview(request.workspace, icp))
 
 
 class ICPRefresh(_Base):

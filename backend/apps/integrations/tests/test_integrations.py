@@ -125,3 +125,31 @@ def test_openapi_documents_api_key(owner):
     assert res.status_code == 200
     text = res.content.decode()
     assert "ApiKey" in text and "/api-keys" in text and "/deals" in text
+
+
+def test_mcp_server_is_read_only_scoped_and_key_only(owner, make_actor):
+    import json
+    company = make_company(owner)
+    contact = make_contact(owner, company)
+    with owner.ctx():
+        from apps.leads.services import create
+        create(owner.workspace, contact=contact)
+    client, _ = make_key(owner, ["workspace.read", "leads.read"])
+    url = owner.url("mcp")
+
+    def rpc(method, params=None, **extra):
+        return client.post(url, {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}, **extra},
+                           format="json", HTTP_ACCEPT="application/json, text/event-stream")
+
+    assert rpc("initialize").json()["result"]["capabilities"] == {"tools": {}}
+    assert [t["name"] for t in rpc("tools/list").json()["result"]["tools"]] == ["search_leads"]
+    result = rpc("tools/call", {"name": "search_leads", "arguments": {"limit": 5}}).json()["result"]
+    assert json.loads(result["content"][0]["text"])[0]["email"] == contact.email
+    assert rpc("tools/call", {"name": "list_campaigns"}).json()["error"]["code"] == -32602  # no scope
+    assert rpc("resources/list").json()["error"]["code"] == -32601
+    note = client.post(url, {"jsonrpc": "2.0", "method": "notifications/initialized"}, format="json")
+    assert note.status_code == 202
+    assert client.post(url, [1], format="json").status_code == 400
+    assert owner.post("mcp", {"jsonrpc": "2.0", "id": 1, "method": "ping"}).status_code == 403  # session
+    other = make_actor("second")
+    assert client.post(other.url("mcp"), {}, format="json").status_code == 401

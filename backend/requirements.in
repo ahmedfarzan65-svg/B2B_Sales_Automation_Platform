@@ -1,7 +1,7 @@
 django
 djangorestframework
 drf-spectacular
-psycopg[binary]
+psycopg[binary,pool]
 celery
 redis
 cryptography
@@ -15,3 +15,4 @@ gunicorn
 whitenoise
 prometheus-client
 sentry-sdk
+waitress

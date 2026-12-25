@@ -42,7 +42,10 @@ export interface Job {
   };
 }
 
+export interface Persona { name: string; job_titles: string[]; seniorities: string[]; notes: string }
+
 export interface IcpDetailData {
+  personas: Persona[];
   id: string;
   name: string;
   status: "draft" | "active" | "archived";

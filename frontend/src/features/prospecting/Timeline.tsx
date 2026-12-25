@@ -6,6 +6,7 @@ import { Button, controlStyles, ErrorState, LoadingBlock, toast } from "@/compon
 import { api, errorMessage, wsPath } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
+import { appendMention, MentionMenu, mentionedToast } from "../crm/Mentions";
 
 interface Activity {
   id: string;
@@ -24,10 +25,10 @@ export function Timeline({ entity, id }: { entity: "contact" | "company"; id: st
     queryFn: ({ signal }) => api.list<Activity>(wsPath(ws.id, `timeline/${entity}/${id}`), { page_size: 100 }, signal),
   });
   const add = useMutation({
-    mutationFn: () => api.post(wsPath(ws.id, "notes"), { entity_type: entity, entity_id: id, body }),
-    onSuccess: () => {
+    mutationFn: () => api.post<{ mentioned?: string[] }>(wsPath(ws.id, "notes"), { entity_type: entity, entity_id: id, body }),
+    onSuccess: (note) => {
       setBody("");
-      toast.success("Note added");
+      toast.success("Note added", mentionedToast(note?.mentioned));
       return qc.invalidateQueries({ queryKey: key });
     },
     onError: (e) => toast.error("Note not saved", errorMessage(e)),
@@ -39,8 +40,11 @@ export function Timeline({ entity, id }: { entity: "contact" | "company"; id: st
         if (body.trim()) add.mutate();
       }}>
         <textarea aria-label="New note" rows={2} maxLength={10000} value={body} onChange={(e) => setBody(e.target.value)}
-          placeholder="Write a note for the team" className={cn(controlStyles, "py-2")} />
-        <Button type="submit" size="sm" permission="crm.write" loading={add.isPending} disabled={!body.trim()}>Add note</Button>
+          placeholder="Write a note for the team. Use @ to notify someone." className={cn(controlStyles, "py-2")} />
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" size="sm" permission="crm.write" loading={add.isPending} disabled={!body.trim()}>Add note</Button>
+          <MentionMenu onPick={(token) => setBody((b) => appendMention(b, token))} />
+        </div>
       </form>
       {query.isPending ? <LoadingBlock rows={3} />
         : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} />

@@ -239,6 +239,35 @@ class DomainBlockDetail(DomainBlocks):
         return Response(status=204)
 
 
+class GlobalSuppressions(DomainBlocks):
+    """Platform-wide address suppression. Staff may read; only platform administrators may change it."""
+
+    def check_permissions(self, request):
+        from apps.platform_admin.services import is_admin
+        super().check_permissions(request)
+        if request.method not in ("GET", "HEAD", "OPTIONS") and not is_admin(request.user):
+            raise Forbidden("This action needs a platform administrator.")
+
+    def get(self, request):
+        qs = services.global_entries()
+        if request.query_params.get("q"):
+            qs = qs.filter(email__icontains=request.query_params["q"].lower())
+        return page(self, qs, SuppressionRow)
+
+    @extend_schema(request=SuppressIn)
+    def post(self, request):
+        d = _valid(SuppressIn, request)
+        return Response(SuppressionRow(services.add_global(d["email"], request.user, request)).data, status=201)
+
+
+class GlobalSuppressionDetail(GlobalSuppressions):
+    http_method_names = ["delete", "options"]
+
+    def delete(self, request, entry_id):
+        services.remove_global(entry_id, request.user, request)
+        return Response(status=204)
+
+
 def _page(title, body):
     return HttpResponse(f"<!doctype html><html lang='en'><head><meta charset='utf-8'>"
                         f"<meta name='viewport' content='width=device-width, initial-scale=1'>"

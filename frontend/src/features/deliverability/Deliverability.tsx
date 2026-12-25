@@ -10,7 +10,9 @@ import {
 } from "@/components/ui";
 import { api, errorMessage, wsPath } from "@/lib/api";
 import { formatDate, formatNumber, humanize } from "@/lib/format";
+import { Blocklist, type BlocklistState } from "./Blocklist";
 import { HealthGauge, RateBar } from "./HealthGauge";
+import { RampPanel } from "./Ramp";
 
 interface Policy { max_complaint_rate: string; max_bounce_rate: string; min_health_score: string; min_sample: number }
 interface BoxSummary {
@@ -22,7 +24,7 @@ interface Overview {
   policy: Policy;
   totals: { sent: number; delivered: number; replied: number; bounced: number; complaints: number; unsubscribed: number };
   series: { date: string; sent: number; replied: number; bounced: number }[];
-  domains: { id: string; domain: string; spf: string; dkim: string; dmarc: string }[];
+  domains: { id: string; domain: string; spf: string; dkim: string; dmarc: string; blocklist?: BlocklistState; blocklist_checked_at?: string | null }[];
 }
 interface Health {
   bounce_rate: number; complaint_rate: number; reply_rate: number; sent: number; window_days: number; warmup_cap: number;
@@ -46,6 +48,7 @@ export default function Deliverability() {
     ...live.filter((m) => m.status !== "active").map((m) => `${m.email} is ${m.status}. ${m.pause_reason}`),
     ...live.filter((m) => m.status === "active" && m.throttle_factor < 1).map((m) => `${m.email} is throttled to ${Math.round(m.throttle_factor * 100)}% because bounces are rising.`),
     ...d.domains.filter((x) => [x.spf, x.dkim, x.dmarc].includes("fail")).map((x) => `${x.domain} fails ${(["spf", "dkim", "dmarc"] as const).filter((k) => x[k] === "fail").map((k) => k.toUpperCase()).join(", ")}.`),
+    ...d.domains.filter((x) => x.blocklist?.status === "listed").map((x) => `${x.domain} is on a blocklist.`),
   ];
   const anySent = d.series.some((s) => s.sent || s.bounced || s.replied);
 
@@ -109,6 +112,7 @@ export default function Deliverability() {
             </>
           )}
         </Panel>
+        <RampPanel mailboxes={live} />
         <Panel title="Domains" flush>
           {d.domains.length === 0 ? (
             <EmptyState title="No domains checked" action={<Button asChild><Link to={`/app/w/${ws.id}/settings/domains`}>Add a domain</Link></Button>} />
@@ -120,6 +124,7 @@ export default function Deliverability() {
                   {(["spf", "dkim", "dmarc"] as const).map((k) => (
                     <Badge key={k} tone={x[k] === "pass" ? "success" : x[k] === "fail" ? "danger" : "neutral"}>{k.toUpperCase()} {x[k]}</Badge>
                   ))}
+                  <Blocklist id={x.id} domain={x.domain} state={x.blocklist} checkedAt={x.blocklist_checked_at} />
                 </li>
               ))}
             </ul>

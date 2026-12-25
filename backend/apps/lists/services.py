@@ -106,3 +106,14 @@ def transfer_memberships(ws, from_lead_id, to_lead_id):
 def flag_purchased(ws, lead_list):
     lead_list.flagged_purchased = True
     lead_list.save(update_fields=["flagged_purchased"])
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "lists": rows(m.LeadList, ws, "name list_type filter_definition flagged_purchased created_by"),
+        "list_members": rows(m.LeadListItem, ws, "lead_list lead"),
+    }

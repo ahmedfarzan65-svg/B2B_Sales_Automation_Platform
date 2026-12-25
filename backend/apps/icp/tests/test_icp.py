@@ -175,3 +175,44 @@ def test_roles_and_cross_tenant(owner, viewer, outsider):
     assert outsider.post("lookalikes", {"seed_company_ids": [pay]}).status_code == 404
     assert outsider.post("icps/generate", {"name": "x", "seed_company_ids": [pay]}).status_code == 404
     assert owner.delete(f"icps/{icp['id']}").status_code == 204
+
+
+def _market_data(actor):
+    from apps.companies.services import upsert as company
+    from apps.contacts.services import upsert as contact
+    from apps.leads.services import create
+    with actor.ctx():
+        ws = actor.workspace
+        fit = company(ws, {"name": "Fit Co", "industry": "Software", "employee_count": 50, "geography": "Germany"})[0]
+        company(ws, {"name": "Big Co", "industry": "Software", "employee_count": 9000, "geography": "Germany"})
+        company(ws, {"name": "No size", "industry": "Software", "geography": "Germany"})
+        boss = contact(ws, {"first_name": "Bo", "email": "bo@fit.test", "job_title": "Head of Sales"}, company=fit)[0]
+        contact(ws, {"first_name": "Cy", "email": "cy@fit.test", "job_title": "Developer"}, company=fit)
+        create(ws, contact=boss)
+
+
+@pytest.mark.django_db
+def test_personas_and_market_preview_use_only_workspace_data(owner, viewer, outsider):
+    _market_data(owner)
+    icp = owner.post("icps", {"name": "Mid software", "attributes": {
+        "industries": ["Software"], "employee_min": 10, "employee_max": 200, "job_titles": ["Head of Sales"]}}
+    ).json()["data"]
+    base = f"icps/{icp['id']}"
+    personas = {"personas": [{"name": "Builder", "job_titles": ["developer"]}]}
+    assert viewer.client.put(viewer.url(f"{base}/personas"), personas, format="json").status_code == 403
+    assert owner.client.put(owner.url(f"{base}/personas"), {"personas": [{"name": "Empty"}]},
+                            format="json").status_code == 400
+    assert owner.client.put(owner.url(f"{base}/personas"), personas, format="json").status_code == 200
+    assert owner.get(base).json()["data"]["personas"][0]["name"] == "Builder"
+    data = viewer.get(f"{base}/market-preview").json()["data"]
+    assert data["source"] == "workspace_data" and "not an estimate" in data["note"]
+    assert (data["companies_in_workspace"], data["matching_companies"]) == (3, 1)
+    assert data["all_contacts"]["contacts"] == 2 and data["all_contacts"]["already_leads"] == 1
+    assert data["target_contacts"]["contacts"] == 1 and data["personas"][0]["contacts"] == 1
+    assert outsider.client.get(outsider.url(f"{base}/market-preview", owner.workspace)).status_code == 404
+
+
+@pytest.mark.django_db
+def test_market_preview_needs_a_firmographic_criterion(owner):
+    icp = owner.post("icps", {"name": "Titles only", "attributes": {"job_titles": ["CEO"]}}).json()["data"]
+    assert owner.get(f"icps/{icp['id']}/market-preview").status_code == 422

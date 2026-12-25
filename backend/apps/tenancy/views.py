@@ -1,7 +1,7 @@
 import csv
 import zoneinfo
 
-from django.http import HttpResponse
+from django.http import FileResponse, HttpResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
@@ -16,7 +16,7 @@ from shared.api import WorkspaceAPIView, page
 from shared.errors import Invalid, NotFound
 from shared.ratelimit import client_ip, hit
 
-from . import services
+from . import export, services
 from .models import Notification, Workspace, WorkspaceInvitation, WorkspaceMembership
 
 
@@ -230,6 +230,20 @@ class Usage(WorkspaceAPIView):
 
     def get(self, request, workspace_id):
         return Response(usage_summary(request.workspace))
+
+
+class Export(WorkspaceAPIView):
+    """A GET, so a suspended workspace can still take its data out."""
+    read_permission = "workspace.export"
+
+    @extend_schema(responses={(200, "application/zip"): bytes})
+    def get(self, request, workspace_id):
+        hit("export", str(request.workspace.id), 5, 3600)
+        stream, counts = export.build(request.workspace)
+        record(request.workspace, request.user, "workspace.exported", request.workspace,
+               {"records": sum(counts.values())}, request)
+        return FileResponse(stream, as_attachment=True, content_type="application/zip",
+                            filename=f"{request.workspace.slug}-export-{timezone.now():%Y-%m-%d}.zip")
 
 
 class Notifications(WorkspaceAPIView):

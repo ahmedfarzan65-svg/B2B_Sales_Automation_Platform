@@ -160,3 +160,131 @@ def test_automated_tasks_still_get_an_owner_and_due_date(owner):
         task = services.create_task(owner.workspace, title="Follow up")
         assert task.assignee_id == owner.user.id
         assert task.due_at is not None
+
+
+def inbox_of(actor):
+    return actor.get("notifications").json()["data"]["items"]
+
+
+def test_mentions_notify_members_once_and_never_outsiders(owner, member, viewer, outsider):
+    deal, *_ = make_deal(owner)
+    body = f"@mira and @{viewer.user.email}, please look. Also @olivia @nobody @mallory, mail x@mira.test"
+    res = owner.post("notes", {"entity_type": "deal", "entity_id": deal["id"], "body": body})
+    assert res.status_code == 201
+    assert sorted(res.json()["data"]["mentioned"]) == ["Mira", "Victor"]
+    for person in (member, viewer):
+        note = inbox_of(person)
+        assert len(note) == 1 and note[0]["kind"] == "mention"
+        assert note[0]["link"].endswith(f"/pipeline/deals/{deal['id']}")
+    assert inbox_of(owner) == []
+    with outsider.ctx():
+        from apps.tenancy.models import Notification
+        assert not Notification.objects.filter(user=outsider.user).exists()
+    note_id = res.json()["data"]["id"]
+    edited = owner.patch(f"notes/{note_id}", {"body": body + " again"})
+    assert edited.json()["data"]["mentioned"] == [] and len(inbox_of(member)) == 1
+
+
+def test_ambiguous_handle_needs_the_full_address(owner, member):
+    from apps.accounts.models import User
+    from apps.tenancy.models import WorkspaceMembership
+    twin = User.objects.create_user("mira@other.test", "Str0ng-Passphrase!", full_name="Other Mira")
+    WorkspaceMembership.objects.create(workspace=owner.workspace, user=twin, role="member")
+    with owner.ctx():
+        assert services.mentioned_members(owner.workspace, "@mira hello") == []
+        found = services.mentioned_members(owner.workspace, "@mira@other.test.")
+        assert [m["name"] for m in found] == ["Other Mira"]
+
+
+def test_deal_merge_moves_everything_and_keeps_primary_terms(owner, viewer, outsider):
+    primary, company, contact = make_deal(owner)
+    second = make_contact(owner, company, "sam@acme.test")
+    dup = owner.post("deals", {"company_id": str(company.id), "name": "Renewal copy", "value": "999",
+                               "contact_ids": [str(second.id)], "close_date": "2027-05-01"}).json()["data"]
+    due = timezone.now().isoformat()
+    owner.post("tasks", {"title": "Chase", "due_at": due, "deal_id": dup["id"]})
+    owner.post("notes", {"entity_type": "deal", "entity_id": dup["id"], "body": "Asked for a discount"})
+    body = {"duplicate_ids": [dup["id"]]}
+    assert viewer.post(f"deals/{primary['id']}/merge", body).status_code == 403
+    assert outsider.post(f"deals/{primary['id']}/merge", body).status_code == 404
+    res = owner.post(f"deals/{primary['id']}/merge", body)
+    assert res.status_code == 200, res.json()
+    data = res.json()["data"]
+    assert data["value"] == "1000.00" and data["close_date"] == "2027-05-01"
+    assert {c["id"] for c in data["contacts"]} == {str(contact.id), str(second.id)}
+    assert owner.get(f"deals/{dup['id']}").status_code == 404
+    assert owner.get("tasks", deal_id=primary["id"]).json()["meta"]["total"] == 1
+    assert owner.get("notes", entity_type="deal", entity_id=primary["id"]).json()["meta"]["total"] == 1
+    assert any(a["activity_type"] == "deal_merged" for a in owner.get(f"timeline/deal/{primary['id']}").json()["data"])
+
+
+def test_deal_merge_refuses_other_companies_and_itself(owner):
+    primary, *_ = make_deal(owner)
+    other_company = make_company(owner, "Elsewhere")
+    contact = make_contact(owner, other_company, "kim@else.test")
+    other = owner.post("deals", {"company_id": str(other_company.id), "name": "Other",
+                                 "contact_ids": [str(contact.id)]}).json()["data"]
+    assert owner.post(f"deals/{primary['id']}/merge", {"duplicate_ids": [other["id"]]}).status_code == 422
+    assert owner.post(f"deals/{primary['id']}/merge", {"duplicate_ids": [primary["id"]]}).status_code == 400
+    assert owner.get(f"deals/{other['id']}").status_code == 200
+
+
+def rule(actor, **body):
+    body.setdefault("name", "Rule")
+    return actor.post("automations", body)
+
+
+def dispatch(actor):
+    from django.utils.module_loading import autodiscover_modules
+
+    from shared.outbox import dispatch_pending
+    autodiscover_modules("handlers")
+    with actor.ctx():
+        dispatch_pending(actor.workspace.id)
+
+
+def test_automation_rules_run_on_stage_change_and_isolate_failures(owner, member, viewer, outsider):
+    deal, *_ = make_deal(owner)
+    target = stages(owner)[2]
+    body = {"name": "On meeting", "trigger": "deal_stage_changed", "conditions": {"stage_id": target["id"]},
+            "actions": [{"type": "create_task", "title": "Prepare agenda", "due_in_days": 2},
+                        {"type": "notify", "message": "Meeting stage reached", "user_id": str(member.user.id)}]}
+    assert rule(member, **body).status_code == 403 and rule(viewer, **body).status_code == 403
+    made = rule(owner, **body)
+    assert made.status_code == 201, made.json()
+    broken = rule(owner, name="Broken", trigger="deal_stage_changed",
+                  actions=[{"type": "create_task", "title": "x", "assignee_id": str(member.user.id)}]).json()["data"]
+    from apps.tenancy.models import WorkspaceMembership
+    assert outsider.client.get(outsider.url("automations", owner.workspace)).status_code == 404
+    owner.patch(f"deals/{deal['id']}/stage", {"stage_id": target["id"]})
+    WorkspaceMembership.objects.filter(workspace=owner.workspace, user=member.user).update(status="removed")
+    dispatch(owner)
+    tasks = owner.get("tasks", deal_id=deal["id"]).json()["data"]
+    assert [t["title"] for t in tasks] == ["Prepare agenda"]
+    rows = {r["name"]: r for r in owner.get("automations").json()["data"]}
+    assert rows["On meeting"]["run_count"] == 1 and rows["On meeting"]["last_error"] == ""
+    assert rows["Broken"]["run_count"] == 0 and "not a member" in rows["Broken"]["last_error"]
+    assert owner.patch(f"automations/{broken['id']}", {"enabled": False}).json()["data"]["enabled"] is False
+    assert owner.delete(f"automations/{broken['id']}").status_code == 204
+
+
+def test_reply_and_lead_rules(owner):
+    from apps.crm import automations
+    from apps.leads.services import create as create_lead
+    assert rule(owner, trigger="reply_received", actions=[{"type": "set_lead_status", "status": "suppressed"}]
+                ).status_code == 400
+    assert rule(owner, trigger="reply_received", actions=[{"type": "create_task"}]).status_code == 400
+    assert rule(owner, name="Interested", trigger="reply_received", conditions={"labels": ["interested"]},
+                actions=[{"type": "create_task", "title": "Send deck"}]).status_code == 201
+    assert rule(owner, name="New lead", trigger="lead_created",
+                actions=[{"type": "set_lead_status", "status": "contacted"}]).status_code == 201
+    company = make_company(owner)
+    contact = make_contact(owner, company)
+    with owner.ctx():
+        lead, _ = create_lead(owner.workspace, contact=contact)
+        payload = {"contact_id": str(contact.id), "thread_id": "t", "label": "interested", "confidence": 0.5}
+        assert automations.run(owner.workspace, "reply_received", payload) == 0  # unsure: no action
+        assert automations.run(owner.workspace, "reply_received", {**payload, "confidence": 0.9}) == 1
+    dispatch(owner)
+    assert owner.get(f"leads/{lead.id}").json()["data"]["status"] == "contacted"
+    assert owner.get("tasks", contact_id=str(contact.id)).json()["meta"]["total"] == 1

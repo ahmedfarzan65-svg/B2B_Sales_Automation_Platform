@@ -275,27 +275,27 @@ app's `tests/` folder. "Sandbox" means a local stand-in, not the real provider.
 |---|---|---|
 | Google/Microsoft sign-in (SSO) | Missing | Mailbox OAuth exists; account sign-in does not. Needs client credentials to verify |
 | Notifications; API key scopes, rotate, revoke | Done | |
-| Workspace/account export and delete | Partial | Workspace soft delete only. No workspace export, no account deletion |
+| Workspace/account export and delete | Partial | Owners download a ZIP of JSON files (`tenancy/export.py`, `test_export_has_the_workspace_data_and_no_secrets`); built in the request, so very large workspaces may need a background job. Workspace soft delete. No account deletion |
 | Onboarding checklist | Done | `Overview.tsx` |
 | ICP versions | Done | |
-| ICP personas, market-size preview, campaign-result refinement | Missing | |
+| ICP personas, market-size preview, campaign-result refinement | Partial | Personas and a preview that counts only companies already in the workspace, labelled as such (`icp/services.py`). No refinement from campaign results |
 | XLSX import, custom fields, static/dynamic lists, fuzzy duplicates | Done | |
-| Global suppression | Partial | Global domain block works; no screen or endpoint adds a global address suppression |
+| Global suppression | Done | Staff list, add and remove under `/platform/suppressions` with a console screen; only hand-added entries can be removed (`compliance/tests`) |
 | Enrichment grid, HTTP/formula/AI columns, resumable runs | Done | |
 | Provider adapter SDK and templates | Partial | A common adapter interface only |
 | A/B variants, shared templates, spintax, dry run, cooldown dedupe, timezones | Done | |
 | Canned replies, snooze, contact merge | Done | |
-| AI draft replies, @mentions, deal merge | Missing | |
-| CRM automations | Partial | Built-in follow-up task and lead status on replies; no user-defined rules |
+| AI draft replies, @mentions, deal merge | Done | Drafts go through the AI gateway with a template fallback and are never sent automatically; tested against the sandbox provider only, no live model |
+| CRM automations | Done | Built-in follow-up plus user-defined rules: 3 triggers, 3 actions (`crm/automations.py`, `crm/tests`) |
 | Seed placement, kill switch | Done | |
-| Ramp calculator | Partial | Warm-up settings and today's cap; no projection tool |
-| Warm-up peer pool, blocklist monitoring | Missing | |
+| Ramp calculator | Done | `GET mailboxes/{id}/ramp` and a panel on Deliverability |
+| Warm-up peer pool, blocklist monitoring | Partial | Daily and on-demand DNSBL checks (`deliverability/blocklist.py`); tested with an injected resolver, never against the real lists. No peer pool |
 | SMS (bring your own Twilio), LinkedIn and call tasks, channel activity | Done | Twilio not exercised live |
 | Workflow suggestions, goal-to-campaign draft | Done | |
 | Prompt versioning | Partial | Version is recorded on traces; prompts are code constants |
-| MCP server and client | Missing | |
+| MCP server and client | Partial | Read-only server at `POST /api/v1/workspaces/{id}/mcp` with four tools, API key only; not tried with a real MCP client. No MCP client |
 | Custom dashboards, scheduled reports | Done | |
-| A/B significance, cost per lead/reply/meeting | Missing | Only cost per verified email |
+| A/B significance, cost per lead/reply/meeting | Done | Fisher exact test with Bonferroni, minimum 30 sends per variant; costs are recorded enrichment spend, estimated AI cost and any amount entered by hand. "Meeting" counts meeting requests, not held meetings |
 | HubSpot, Zapier/n8n | Partial | See FR-INT-05, FR-INT-06 |
 | Slack, Cal.com, Google Sheets | Missing | |
 | Abuse review; usage ledger | Done | |
@@ -339,5 +339,5 @@ app's `tests/` folder. "Sandbox" means a local stand-in, not the real provider.
 |---|---|---|---|---|
 | 153 FR | 144 | 3 | 0 | 6 |
 | 29 NFR | 13 | 10 | 0 | 6 |
-| Additional S1 items | 12 | 7 | 9 | 0 |
+| Additional S1 items | 17 | 7 | 4 | 0 |
 | Process rules and deliverables | 6 | 9 | 0 | 1 |

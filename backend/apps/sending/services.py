@@ -509,6 +509,20 @@ def breakdown(ws, by):
              "replied": r["n_replied"], "bounced": r["n_bounced"]} for r in rows]
 
 
+def variant_results(ws):
+    """Sends and replies per A/B variant of each campaign email step."""
+    values = _aggregates()
+    return list(SendJob.objects.filter(workspace_id=ws.id, status="sent", campaign__isnull=False).order_by()
+                .values("campaign_id", "campaign__name", "node_id", "variant")
+                .annotate(n_sent=values["sent"], n_replied=values["replied"]))
+
+
+def replies_since(ws, since):
+    """Sent messages that drew a reply in the period."""
+    return (DeliveryEvent.objects.filter(workspace_id=ws.id, kind="reply", created_at__gte=since)
+            .values("send_job_id").distinct().count())
+
+
 def daily_series(ws, days=30):
     days = max(1, min(int(days), 366))
     today = timezone.now().date()
@@ -552,3 +566,14 @@ def redact_contact(ws, contact_id=None, *, email=None, before=None):
         total += SendJob.objects.filter(id=job_id).update(
             to_email=f"{digest}@redacted.invalid", subject="(removed)", body="", contact=None, enrollment=None)
     return total
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "messages_sent": rows(m.SendJob, ws, "campaign enrollment mailbox contact template node_id variant to_email subject body message_id scheduled_at status block_reason sent_at"),
+        "delivery_events": rows(m.DeliveryEvent, ws, "send_job kind detail"),
+    }

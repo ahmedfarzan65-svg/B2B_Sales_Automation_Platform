@@ -50,7 +50,8 @@ class Overview(Base):
             "mailboxes": health_summary(ws), "policy": _policy(services.policy(ws)),
             "totals": metrics(ws), "series": daily_series(ws, 30),
             "domains": [{"id": str(d.id), "domain": d.domain, "spf": d.spf_status, "dkim": d.dkim_status,
-                         "dmarc": d.dmarc_status, "last_checked_at": d.last_checked_at} for d in domains(ws)]})
+                         "dmarc": d.dmarc_status, "last_checked_at": d.last_checked_at, "blocklist": d.blocklist,
+                         "blocklist_checked_at": d.blocklist_checked_at} for d in domains(ws)]})
 
 
 class Policy(Base):
@@ -80,6 +81,19 @@ class DomainHealth(Base):
         return Response({"id": str(row.id), "domain": row.domain, "spf_status": row.spf_status,
                          "dkim_status": row.dkim_status, "dmarc_status": row.dmarc_status,
                          "records": row.records, "last_checked_at": row.last_checked_at})
+
+
+class BlocklistCheck(Base):
+    @extend_schema(request=None)
+    def post(self, request, workspace_id, domain_id):
+        from apps.mailboxes.services import domains
+        row = domains(request.workspace).filter(id=domain_id).first()
+        if row is None:
+            raise NotFound()
+        hit("blocklist", str(request.workspace.id), 20, 3600)
+        services.check_blocklist(request.workspace, row, request.user, request)
+        return Response({"id": str(row.id), "domain": row.domain, "blocklist": row.blocklist,
+                         "blocklist_checked_at": row.blocklist_checked_at})
 
 
 class ThrottleOrPause(Base):

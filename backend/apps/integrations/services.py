@@ -23,7 +23,7 @@ EVENT_TYPES = ("lead.created", "email.replied", "deal.stage_changed")
 # Keys can never approve AI actions, manage people, money, credentials or other keys' secrets.
 NEVER_GRANTABLE = frozenset({
     "workspace.delete", "members.manage_owners", "members.manage", "billing.manage", "audit.export",
-    "strategist.approve", "strategist.configure", "providers.manage", "mailboxes.manage",
+    "strategist.approve", "strategist.configure", "providers.manage", "mailboxes.manage", "workspace.export",
 })
 GRANTABLE = permissions.ALL - NEVER_GRANTABLE
 RETRY_DELAYS = (60, 300, 1800, 7200, 43200)
@@ -217,3 +217,14 @@ def sample_payload(event_type):
     if event_type not in samples:
         raise NotFound("Unknown event.")
     return [{"id": "00000000-0000-0000-0000-000000000000", "type": event_type, "data": samples[event_type]}]
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "api_keys": rows(m.APIKey, ws, "label prefix scopes created_by last_used_at revoked_at"),
+        "webhook_endpoints": rows(m.WebhookEndpoint, ws, "event_types active"),
+    }

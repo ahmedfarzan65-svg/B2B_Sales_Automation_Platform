@@ -638,3 +638,16 @@ def send_test(ws, actor, *, mailbox_id, recipients, subject, body, contact=None)
         results.append({"email": recipient, "status": "sent", "reason": ""})
     _audit(ws, actor, "email.test_sent", box, {"recipients": recipients})
     return results
+
+
+def export_tables(ws):
+    """This module's part of the workspace data export (no secrets)."""
+    from shared.export import rows
+
+    from . import models as m
+    return {
+        "message_templates": rows(m.MessageTemplate, ws, "name subject body variant claims spam_score updated_at"),
+        "campaigns": rows(m.Campaign, ws, "name status icp_version audience_list mailbox_ids send_window timezone track_opens track_clicks cooldown_days start_at pause_reason created_by"),
+        "sequences": rows(m.Sequence, ws, "campaign version_no graph status"),
+        "enrollments": rows(m.CampaignEnrollment, ws, "campaign sequence lead status current_node next_step_at step_count block_reason"),
+    }

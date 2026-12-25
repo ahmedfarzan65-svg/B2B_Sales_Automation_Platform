@@ -6,6 +6,8 @@ urlpatterns = [
     path("public/unsubscribe/<str:token>", views.Unsubscribe.as_view()),
     path("platform/domain-blocks", views.DomainBlocks.as_view()),
     path("platform/domain-blocks/<uuid:block_id>", views.DomainBlockDetail.as_view()),
+    path("platform/suppressions", views.GlobalSuppressions.as_view()),
+    path("platform/suppressions/<uuid:entry_id>", views.GlobalSuppressionDetail.as_view()),
 ]
 workspace_urlpatterns = [
     path("suppressions", views.Suppressions.as_view()),

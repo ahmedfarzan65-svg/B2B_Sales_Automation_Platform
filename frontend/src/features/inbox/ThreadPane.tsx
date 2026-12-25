@@ -141,15 +141,29 @@ export function Composer({ threadId, onSent, canReply }: { threadId: string; onS
       setTimeout(() => void onSent(), 1500);
     },
   });
+  const draft = useMutation({
+    mutationFn: () => api.post<{ body: string; model: string; sandbox: boolean }>(wsPath(ws.id, `threads/${threadId}/draft-reply`), {}),
+    onSuccess: (r) => {
+      // Never overwrite what the person typed.
+      setBody((b) => (b.trim() ? `${b}\n\n${r.body}` : r.body));
+      draftKey.current = newKey();
+    },
+  });
   if (!canReply) return <p className="border-t border-line p-4 text-muted">There is no incoming message to reply to yet.</p>;
   return (
     <form className="flex flex-col gap-3 border-t border-line p-4" onSubmit={(e: FormEvent) => { e.preventDefault(); if (body.trim()) send.mutate(); }}>
       <TextareaField label="Your reply" rows={5} maxLength={10000} value={body}
         onChange={(e) => { setBody(e.target.value); draftKey.current = newKey(); }} />
-      <FormError message={send.error ? errorMessage(send.error) : undefined} />
+      {draft.data && (
+        <p role="status" className="text-[13px] text-muted">
+          {draft.data.sandbox ? "Draft from the built-in templates, not an AI model." : `Draft written by ${draft.data.model}.`} Check and edit it. Nothing is sent until you press Send reply.
+        </p>
+      )}
+      <FormError message={send.error ? errorMessage(send.error) : draft.error ? errorMessage(draft.error) : undefined} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" permission="inbox.write" loading={send.isPending}
           disabledReason={!body.trim() ? "Write a reply first." : undefined}>Send reply</Button>
+        <Button permission="inbox.write" loading={draft.isPending} onClick={() => draft.mutate()}>Draft a reply</Button>
         <Menu trigger={<Button permission="inbox.write">Insert saved reply</Button>}>
           {canned.data?.data.length
             ? canned.data.data.map((c) => <MenuItem key={c.id} onSelect={() => { setBody((b) => (b ? `${b}\n\n${c.body}` : c.body)); draftKey.current = newKey(); }}>{c.name}</MenuItem>)

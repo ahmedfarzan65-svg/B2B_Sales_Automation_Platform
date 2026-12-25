@@ -105,3 +105,74 @@ def test_health_endpoints_throttle_and_placement(owner, outsider, viewer, setup)
     assert outside.status_code == 422
     assert outsider.get(f"mailboxes/{box.id}/health").status_code == 404
     assert viewer.patch("deliverability/policy", {"min_sample": 5}).status_code == 403
+
+
+# ---- blocklist monitoring and ramp projection (no network: the resolver is injected) ------------------------
+
+def _resolver(listed=(), ips=(), broken=()):
+    from apps.deliverability import blocklist
+    zones = {**blocklist.DOMAIN_ZONES, **blocklist.IP_ZONES}
+    entries = {f"{canary}.{zone}": ["127.0.0.2"] for zone, canary in zones.items()}
+    entries.update({name: ["127.0.0.2"] for name in listed})
+
+    def resolve(name):
+        if any(name.endswith(zone) for zone in broken):
+            raise blocklist.LookupFailed("Timeout")
+        return list(ips) if name == "send.example" else entries.get(name, [])
+
+    return resolve
+
+
+def test_blocklist_statuses_never_call_an_unanswered_list_clean():
+    from apps.deliverability import blocklist
+    assert blocklist.check("send.example", _resolver())["status"] == "clear"
+    result = blocklist.check("send.example", _resolver(
+        listed=["4.3.2.8.bl.spamcop.net"], ips=["8.2.3.4", "10.0.0.1"]))
+    assert result["status"] == "listed"
+    assert {r["target"] for r in result["results"]} == {"send.example", "8.2.3.4"}  # private address skipped
+    assert blocklist.check("send.example", _resolver(broken=["multi.surbl.org"]))["status"] == "unknown"
+    # A resolver that answers nothing at all (refused by the list) is unknown, not clean.
+    assert blocklist.check("send.example", lambda name: [])["status"] == "unknown"
+    assert blocklist.check("send.example", lambda name: ["127.255.255.254"])["status"] == "unknown"
+
+
+def test_blocklist_check_notifies_once_and_monitoring_is_daily(owner, viewer, monkeypatch, settings):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.deliverability import blocklist, handlers, services
+    from apps.mailboxes.services import add_domain
+    with owner.ctx():
+        row = add_domain(owner.workspace, owner.user, "send.example")
+    monkeypatch.setattr(blocklist, "system_resolver", _resolver(listed=["send.example.dbl.spamhaus.org"]))
+    path = f"domains/{row.id}/blocklist-check"
+    assert viewer.post(path).status_code == 403
+    res = owner.post(path)
+    assert res.status_code == 200 and res.json()["data"]["blocklist"]["status"] == "listed"
+    owner.post(path)
+    notes = owner.get("notifications").json()["data"]["items"]
+    assert [n["title"] for n in notes] == ["send.example is on a blocklist"]
+    assert owner.get("deliverability").json()["data"]["domains"][0]["blocklist"]["status"] == "listed"
+
+    monkeypatch.setattr(blocklist, "system_resolver", _resolver(broken=["dbl.spamhaus.org"]))
+    assert owner.post(path).json()["data"]["blocklist"]["status"] == "listed"  # a timeout does not clear it
+    with owner.ctx():
+        assert handlers.monitor_blocklists(owner.workspace) == 0  # off under test
+        settings.DNSBL_MONITORING = True
+        assert handlers.monitor_blocklists(owner.workspace) == 0  # checked moments ago
+        assert services.monitor_blocklists(owner.workspace, now=timezone.now() + timedelta(days=2)) == 1
+
+
+def test_ramp_projection(owner, viewer, outsider):
+    from apps.mailboxes.services import connect_sandbox
+    with owner.ctx():
+        box = connect_sandbox(owner.workspace, owner.user, email="ramp@send.example")
+    path = f"mailboxes/{box.id}/ramp"
+    data = viewer.get(path, days=10, daily_limit=30, warmup_start=10, warmup_step=5).json()["data"]
+    assert [d["cap"] for d in data["days"]][:6] == [10, 15, 20, 25, 30, 30]
+    assert data["full_volume_on_day"] == 5 and data["total"] == 10 + 15 + 20 + 25 + 30 * 6
+    flat = owner.get(path, warmup_step=0).json()["data"]
+    assert flat["full_volume_on_day"] is None
+    assert owner.get(path, days=1000).status_code == 400
+    assert outsider.client.get(outsider.url(path, owner.workspace)).status_code == 404
