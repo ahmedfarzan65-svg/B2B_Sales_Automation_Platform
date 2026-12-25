@@ -64,11 +64,33 @@ class CampaignSerializer(WorkspaceModelSerializer):
         return data
 
 
+class EnrollmentList(serializers.ListSerializer):
+    """Loads the page's recipients in one query instead of one per row."""
+
+    def to_representation(self, data):
+        from apps.leads import services as leads
+
+        rows = list(data)
+        workspace = self.context["request"].workspace
+        self.child.recipients = {lead.id: lead.contact for lead in
+                                 leads.get_many(workspace, [row.lead_id for row in rows])}
+        return super().to_representation(rows)
+
+
 class EnrollmentRow(serializers.ModelSerializer):
+    lead_name = serializers.SerializerMethodField()
+
     class Meta:
         model = CampaignEnrollment
-        fields = ["id", "lead", "status", "current_node", "next_step_at", "step_count", "block_reason",
-                  "created_at"]
+        list_serializer_class = EnrollmentList
+        fields = ["id", "lead", "lead_name", "status", "current_node", "next_step_at", "step_count",
+                  "block_reason", "created_at"]
+
+    def get_lead_name(self, row):
+        contact = getattr(self, "recipients", {}).get(row.lead_id)
+        if contact is None:
+            return ""
+        return f"{contact.first_name} {contact.last_name}".strip() or contact.email or ""
 
 
 class ScheduleIn(serializers.Serializer):

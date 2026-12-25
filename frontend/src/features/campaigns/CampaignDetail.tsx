@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -127,6 +127,7 @@ function StatusBar({ counts }: { counts: Record<string, number> }) {
 }
 
 interface Enrollment {
+  lead_name: string;
   id: string; lead: string; status: string; current_node: string; next_step_at: string | null;
   step_count: number; block_reason: string;
 }
@@ -139,24 +140,12 @@ function Enrollments({ campaign }: { campaign: CampaignDetail }) {
     queryFn: ({ signal }) => api.list<Enrollment>(wsPath(ws.id, `campaigns/${campaign.id}/enrollments`), table.params, signal),
     placeholderData: keepPreviousData,
   });
-  // The enrolment rows carry only lead ids, so names are fetched per visible row and cached.
-  const leads = useQueries({
-    queries: (query.data?.data ?? []).map((e) => ({
-      queryKey: ["ws", ws.id, "leads", e.lead],
-      queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ contact: { first_name: string; last_name: string; email: string } | null }>(wsPath(ws.id, `leads/${e.lead}`), undefined, signal),
-      staleTime: 300_000,
-    })),
-  });
-  const names = new Map(query.data?.data.map((e, i) => [e.lead, leads[i]?.data?.contact]));
   const columns: ColumnDef<Enrollment>[] = [
-    { id: "lead", header: "Recipient", enableHiding: false, cell: ({ row }) => {
-      const c = names.get(row.original.lead);
-      return (
-        <Link to={`/app/w/${ws.id}/leads/${row.original.lead}`} className="text-accent hover:underline">
-          {c ? `${c.first_name} ${c.last_name}`.trim() || c.email : "View lead"}
-        </Link>
-      );
-    } },
+    { id: "lead", header: "Recipient", enableHiding: false, cell: ({ row }) => (
+      <Link to={`/app/w/${ws.id}/leads/${row.original.lead}`} className="text-accent hover:underline">
+        {row.original.lead_name || "View lead"}
+      </Link>
+    ) },
     { id: "status", header: "Status", cell: ({ row }) => <Badge>{humanize(row.original.status)}</Badge> },
     { id: "step", header: "Current step", cell: ({ row }) => row.original.current_node },
     { id: "next", header: "Next action", cell: ({ row }) => formatDateTime(row.original.next_step_at) },
