@@ -65,3 +65,11 @@ def read_unsubscribe_token(token):
     """Returns (workspace_id, email) or raises django.core.signing.BadSignature."""
     data = signing.loads(token, salt=SALT)
     return data["w"], data["e"]
+
+
+def flag_abuse(workspace, kind, detail):
+    """FR-CMP-08: one open flag per kind, updated in place."""
+    from .models import AbuseFlag
+    flag, _ = AbuseFlag.objects.update_or_create(workspace_id=workspace.id, kind=kind[:30], status="open",
+                                                 defaults={"detail": detail})
+    return flag

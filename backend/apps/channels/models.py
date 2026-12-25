@@ -28,6 +28,8 @@ class SMSMessage(TenantModel):
     block_reason = models.CharField(max_length=80, blank=True)
     provider_sid = models.CharField(max_length=80, blank=True)
     idempotency_key = models.CharField(max_length=160)
+    locked_at = models.DateTimeField(null=True)
+    send_after = models.DateTimeField(default=timezone.now)
 
     class Meta(TenantModel.Meta):
         db_table = "sms_message"

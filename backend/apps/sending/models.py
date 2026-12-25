@@ -5,11 +5,11 @@ from shared.models import TenantModel, UUIDModel
 
 
 class SendJob(TenantModel):
-    campaign = models.ForeignKey("campaigns.Campaign", null=True, on_delete=models.CASCADE, related_name="+")
-    enrollment = models.ForeignKey("campaigns.CampaignEnrollment", null=True, on_delete=models.CASCADE,
+    campaign = models.ForeignKey("campaigns.Campaign", null=True, on_delete=models.SET_NULL, related_name="+")
+    enrollment = models.ForeignKey("campaigns.CampaignEnrollment", null=True, on_delete=models.SET_NULL,
                                    related_name="+")
-    mailbox = models.ForeignKey("mailboxes.Mailbox", on_delete=models.CASCADE, related_name="+")
-    contact = models.ForeignKey("contacts.Contact", null=True, on_delete=models.CASCADE, related_name="+")
+    mailbox = models.ForeignKey("mailboxes.Mailbox", on_delete=models.PROTECT, related_name="+")
+    contact = models.ForeignKey("contacts.Contact", null=True, on_delete=models.SET_NULL, related_name="+")
     template = models.ForeignKey("campaigns.MessageTemplate", null=True, on_delete=models.SET_NULL,
                                  related_name="+")
     node_id = models.CharField(max_length=40, blank=True)
@@ -34,7 +34,8 @@ class SendJob(TenantModel):
         constraints = [models.UniqueConstraint(fields=["workspace", "idempotency_key"], name="uq_send_idempotency")]
         indexes = [models.Index(fields=["workspace", "status", "scheduled_at"]),
                    models.Index(fields=["workspace", "mailbox", "sent_at"]),
-                   models.Index(fields=["workspace", "message_id"])]
+                   models.Index(fields=["workspace", "message_id"]),
+                   models.Index(fields=["workspace", "mailbox", "locked_at"])]
 
 
 class SendAttempt(TenantModel):
