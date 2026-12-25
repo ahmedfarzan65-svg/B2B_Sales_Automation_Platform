@@ -15,7 +15,7 @@ export function Tabs({ tabs, value, onValueChange, label }: {
 }) {
   return (
     <T.Root value={value} onValueChange={onValueChange} defaultValue={value === undefined ? tabs[0]?.value : undefined}>
-      <T.List aria-label={label} className="flex gap-5 overflow-x-auto border-b border-line">
+      <T.List aria-label={label} className="flex gap-5 overflow-x-auto overflow-y-hidden border-b border-line">
         {tabs.map((t) => (
           <T.Trigger key={t.value} value={t.value}
             className="-mb-px shrink-0 border-b-2 border-transparent py-2 font-medium text-muted transition-colors hover:text-ink data-[state=active]:border-accent data-[state=active]:text-ink">
