@@ -1,30 +1,21 @@
-import { Slot } from "@radix-ui/react-slot";
+import { Button as AstryxButton } from "@astryxdesign/core/Button";
 import { cva, type VariantProps } from "class-variance-authority";
-import { LoaderCircle } from "lucide-react";
-import { useContext, type ComponentProps } from "react";
+import { Children, isValidElement, useContext, type ComponentProps, type MouseEvent, type ReactElement, type ReactNode } from "react";
+import { Link, type To } from "react-router";
 
 import { denialReason, WorkspaceContext } from "@/auth/workspace";
 import { cn } from "@/lib/cn";
-import { Tooltip } from "./Tooltip";
 
+/** Only the text-link look is ours; every other button is the Astryx one. */
 export const buttonStyles = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-control border font-medium transition-colors duration-150 aria-disabled:cursor-not-allowed aria-disabled:opacity-55 disabled:cursor-not-allowed disabled:opacity-55 [&_svg]:size-4",
-  {
-    variants: {
-      variant: {
-        primary: "border-accent bg-accent text-white hover:bg-accent-strong",
-        secondary: "border-line-strong bg-surface text-ink hover:bg-paper",
-        ghost: "border-transparent text-ink hover:bg-line/50",
-        danger: "border-danger bg-danger text-white hover:bg-danger/90",
-        link: "border-transparent text-accent underline underline-offset-2 hover:text-accent-strong",
-      },
-      size: { sm: "h-8 px-3 text-[13px]", md: "h-9 px-4", lg: "h-11 px-5", icon: "size-9" },
-    },
-    defaultVariants: { variant: "secondary", size: "md" },
-  },
+  "inline-flex shrink-0 items-center gap-2 font-medium underline underline-offset-2 text-accent-strong aria-disabled:opacity-55 disabled:opacity-55 [&_svg]:size-4",
+  { variants: { size: { sm: "h-8 text-[13px]", md: "h-9", lg: "h-11", icon: "size-9" } }, defaultVariants: { size: "md" } },
 );
 
-export interface ButtonProps extends ComponentProps<"button">, VariantProps<typeof buttonStyles> {
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "link";
+
+export interface ButtonProps extends ComponentProps<"button">, Pick<VariantProps<typeof buttonStyles>, "size"> {
+  variant?: Variant;
   asChild?: boolean;
   loading?: boolean;
   /** Permission code; the button stays visible but inert, with the reason as a tooltip. */
@@ -33,31 +24,54 @@ export interface ButtonProps extends ComponentProps<"button">, VariantProps<type
   disabledReason?: string;
 }
 
+/** The words inside a button, which Astryx wants as its accessible name. */
+function textOf(node: ReactNode): string {
+  return Children.toArray(node).map((child) => {
+    if (typeof child === "string" || typeof child === "number") return String(child);
+    return isValidElement<{ children?: ReactNode }>(child) ? textOf(child.props.children) : "";
+  }).join("").trim();
+}
+
+const RouterAnchor = ({ href, ...props }: ComponentProps<"a">) => <Link to={href ?? ""} {...props} />;
+
 export function Button({
-  variant, size, className, asChild, loading, permission, disabledReason, disabled, children, onClick, type, ...props
+  variant = "secondary", size, className, asChild, loading, permission, disabledReason, disabled, children, onClick, type, ...props
 }: ButtonProps) {
   const ws = useContext(WorkspaceContext);
   const denied = permission && !ws?.permissions.includes(permission)
     ? denialReason(permission, ws?.current_user_role)
     : undefined;
   const reason = denied ?? disabledReason;
-  const classes = cn(buttonStyles({ variant, size }), className);
+  // asChild wraps a router link: keep its destination and content, take the Astryx button look.
+  const link = asChild && isValidElement(children) ? (children as ReactElement<{ to: To; children?: ReactNode }>) : null;
+  const content = link ? link.props.children : children;
+  const label = props["aria-label"] ?? (textOf(content) || "Button");
 
-  if (asChild && !reason) return <Slot className={classes} {...props}>{children}</Slot>;
+  if (variant === "link") {
+    return (
+      <button type={type ?? "button"} {...props} className={cn(buttonStyles({ size }), className)}
+        disabled={disabled || loading} aria-disabled={reason ? true : undefined} title={reason}
+        onClick={reason ? (e) => e.preventDefault() : onClick}>
+        {content}
+      </button>
+    );
+  }
 
-  const button = (
-    <button
-      type={type ?? "button"}
-      className={classes}
-      disabled={disabled || loading}
-      aria-disabled={reason ? true : undefined}
-      aria-busy={loading || undefined}
-      onClick={reason ? (e) => e.preventDefault() : onClick}
+  return (
+    <AstryxButton
       {...props}
-    >
-      {loading && <LoaderCircle className="animate-spin" aria-hidden />}
-      {asChild ? null : children}
-    </button>
+      label={label}
+      type={type ?? "button"}
+      variant={variant === "danger" ? "destructive" : variant}
+      size={size === "icon" || !size ? "md" : size}
+      isIconOnly={size === "icon"}
+      isDisabled={disabled || Boolean(reason)}
+      isLoading={loading}
+      tooltip={reason}
+      className={cn("shrink-0 [&_svg]:size-4", className)}
+      onClick={reason ? (e: MouseEvent) => e.preventDefault() : onClick}
+      {...(link && !reason ? { href: String(link.props.to), as: RouterAnchor } : {})}
+      {...(size === "icon" ? { icon: content } : { children: <span className="inline-flex items-center gap-2">{content}</span> })}
+    />
   );
-  return reason ? <Tooltip content={reason}>{button}</Tooltip> : button;
 }

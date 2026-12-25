@@ -126,7 +126,7 @@ function Settings({ mailbox, readOnly, onSaved }: { mailbox: Mailbox; readOnly: 
             return (
               <button key={day} type="button" aria-pressed={on}
                 onClick={() => set({ sending_window: { ...d.sending_window, days: on ? d.sending_window.days.filter((x) => x !== i) : [...d.sending_window.days, i].sort() } })}
-                className={cn("h-9 w-11 rounded-control border", on ? "border-accent bg-accent text-white" : "border-line-strong")}>{day}</button>
+                className={cn("h-9 w-11 rounded-control border", on ? "border-accent bg-accent text-on-accent" : "border-line-strong")}>{day}</button>
             );
           })}
         </div>

@@ -1,3 +1,4 @@
+import { Skeleton as AstryxSkeleton } from "@astryxdesign/core/Skeleton";
 import { CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -6,7 +7,11 @@ import { cn } from "@/lib/cn";
 import { Button } from "./Button";
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("h-4 animate-pulse rounded-control bg-line/70", className)} />;
+  return (
+    <div aria-hidden className={cn("h-4", className)}>
+      <AstryxSkeleton width="100%" height="100%" />
+    </div>
+  );
 }
 
 export function LoadingBlock({ rows = 5, label = "Loading" }: { rows?: number; label?: string }) {

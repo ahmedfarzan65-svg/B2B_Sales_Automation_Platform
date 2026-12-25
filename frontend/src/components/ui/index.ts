@@ -13,3 +13,4 @@ export * from "./toast";
 export * from "./Tooltip";
 export * from "./useTableState";
 export * from "./chart";
+export * from "./NameCell";

@@ -1,4 +1,5 @@
-import { ChevronsUpDown, LogOut, Menu as MenuIcon, Plus, Search, UserRound, Check, SunMoon } from "lucide-react";
+import { Avatar } from "@astryxdesign/core/Avatar";
+import { ChevronsUpDown, LogOut, Menu as MenuIcon, Plus, Search, UserRound, Check } from "lucide-react";
 import { useNavigate } from "react-router";
 
 import { useSignOut, useUser } from "@/auth/session";
@@ -6,7 +7,6 @@ import { useWorkspace } from "@/auth/workspace";
 import { Badge, Button, Menu, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { api, wsPath } from "@/lib/api";
-import { currentTheme, setTheme } from "@/lib/theme";
 import { humanize } from "@/lib/format";
 import { workspaceHref } from "./paths";
 import { Notifications } from "./Notifications";
@@ -49,10 +49,8 @@ export function TopBar() {
   const navigate = useNavigate();
   const { setNavOpen, setPaletteOpen } = useShell();
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-line bg-surface px-3 sm:gap-2 sm:px-5">
-      <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation" onClick={() => setNavOpen(true)}>
-        <MenuIcon />
-      </Button>
+    <div className="flex h-14 w-full items-center gap-1 px-3 sm:gap-2 sm:px-5">
+      <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open navigation" onClick={() => setNavOpen(true)}><MenuIcon /></Button>
       <WorkspaceSwitcher />
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
         <Button className="text-muted max-md:hidden md:w-64 md:justify-start" onClick={() => setPaletteOpen(true)}>
@@ -62,14 +60,11 @@ export function TopBar() {
         <Button variant="ghost" size="icon" className="md:hidden" aria-label="Search" onClick={() => setPaletteOpen(true)}>
           <Search />
         </Button>
-        {/* On phones the workspace name needs the room, so the switch lives in the account menu. */}
-        <ThemeToggle className="max-sm:hidden" />
+        <ThemeToggle className="flex" />
         <Notifications />
         <Menu trigger={
           <Button variant="ghost" size="icon" aria-label="Account menu">
-            <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-navy text-xs font-semibold text-white">
-              {initials(me.full_name || me.email)}
-            </span>
+            <span aria-hidden><Avatar name={me.full_name || me.email} size="sm" tooltip={false} /></span>
           </Button>
         }>
           <MenuLabel>
@@ -80,15 +75,9 @@ export function TopBar() {
           <MenuItem onSelect={() => void navigate(workspaceHref(ws.id, "settings/security"))}>
             <UserRound aria-hidden />Account security
           </MenuItem>
-          <MenuItem className="sm:hidden" onSelect={() => setTheme(currentTheme() === "dark" ? "light" : "dark")}>
-            <SunMoon aria-hidden />Switch theme
-          </MenuItem>
           <MenuItem onSelect={() => signOut.mutate()}><LogOut aria-hidden />Sign out</MenuItem>
         </Menu>
       </div>
-    </header>
+    </div>
   );
 }
-
-const initials = (name: string) =>
-  name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");

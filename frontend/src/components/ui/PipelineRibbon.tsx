@@ -50,7 +50,7 @@ export function PipelineRibbon({ stages, animate = false, className }: {
             <li key={s.key}
               // Deepening navy to teal reads as progress through the funnel.
               style={{
-                backgroundColor: `color-mix(in srgb, var(--ribbon-from), var(--ribbon-to) ${(i / Math.max(stages.length - 1, 1)) * 100}%)`,
+                backgroundColor: `color-mix(in srgb, var(--color-on-light), var(--color-data-categorical-blue) ${(i / Math.max(stages.length - 1, 1)) * 100}%)`,
                 ["--shape" as string]: shape(first, i === stages.length - 1),
               }}
               className={cn("min-w-0 lg:flex-1 lg:[clip-path:var(--shape)]", !first && "lg:-ml-2.5")}

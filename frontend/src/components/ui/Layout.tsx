@@ -1,3 +1,4 @@
+import { Card } from "@astryxdesign/core/Card";
 import { ChevronLeft } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -40,7 +41,8 @@ export function Panel({ title, description, actions, children, className, flush 
   flush?: boolean;
 }) {
   return (
-    <section className={cn("min-w-0 rounded-panel border border-line bg-surface", className)}>
+    <Card padding={0} className={cn("min-w-0", className)}>
+      <section>
       {(title || actions) && (
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
           <div>
@@ -51,6 +53,7 @@ export function Panel({ title, description, actions, children, className, flush 
         </header>
       )}
       <div className={flush ? undefined : "p-5"}>{children}</div>
-    </section>
+      </section>
+    </Card>
   );
 }

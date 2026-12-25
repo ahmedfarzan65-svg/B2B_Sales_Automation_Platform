@@ -4,6 +4,7 @@ import { Copy, Download, Plus, Upload } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { NameCell } from "@/components/ui/NameCell";
 import { useWorkspace } from "@/auth/workspace";
 import { Button, controlStyles, DataTable, PageHeader, toast, useTableState, type TableFilter } from "@/components/ui";
 import { api, errorMessage, wsPath } from "@/lib/api";
@@ -57,7 +58,7 @@ export default function Companies() {
 
   const columns: ColumnDef<Row>[] = [
     { id: "name", header: "Company", enableHiding: false, meta: { sortKey: icpId ? undefined : "name" }, cell: ({ row }) =>
-      <Link to={`${base}/companies/${row.original.id}`} onClick={(e) => e.stopPropagation()} className="font-medium text-accent hover:underline">{row.original.name}</Link> },
+      <NameCell name={row.original.name} square><Link to={`${base}/companies/${row.original.id}`} onClick={(e) => e.stopPropagation()} className="font-medium text-accent hover:underline">{row.original.name}</Link></NameCell> },
     ...(icpId ? [{ id: "fit", header: "Fit", cell: ({ row }: { row: { original: Row } }) =>
       <span title={row.original.why}><Score value={row.original.fit ?? 0} label="Fit" /></span> }] : []),
     { id: "domain", header: "Domain", cell: ({ row }) => row.original.domain ?? "–" },

@@ -1,3 +1,4 @@
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, Circle } from "lucide-react";
 import { Link } from "react-router";
@@ -5,6 +6,7 @@ import { Link } from "react-router";
 import { workspaceHref } from "@/app/paths";
 import { hasRoute } from "@/app/registry";
 import { useWorkspace } from "@/auth/workspace";
+import { CountUp } from "@/components/ui/CountUp";
 import { Button, ErrorState, PageHeader, Panel, PipelineRibbon } from "@/components/ui";
 import { api, wsPath, type Params } from "@/lib/api";
 
@@ -29,7 +31,7 @@ export default function Overview() {
   const mailboxes = useCount("mailboxes");
   const overview = useQuery({
     queryKey: ["ws", ws.id, "analytics", "overview"],
-    queryFn: ({ signal }) => api.get<{ ribbon: { key: string; label: string; count: number }[] }>(wsPath(ws.id, "analytics/overview"), undefined, signal),
+    queryFn: ({ signal }) => api.get<{ ribbon: { key: string; label: string; count: number }[]; unread_replies: number; replies_to_review: number }>(wsPath(ws.id, "analytics/overview"), undefined, signal),
   });
   const link = (path: string) => (hasRoute(path) ? workspaceHref(ws.id, path) : undefined);
   const count = (key: string) => overview.data?.ribbon.find((s) => s.key === key)?.count ?? null;
@@ -52,17 +54,27 @@ export default function Overview() {
   ];
   const remaining = setup.filter((s) => !s.done).length;
 
+  const waiting = [
+    { label: "Unread replies", value: overview.data?.unread_replies, path: "inbox" },
+    { label: "Replies to review", value: overview.data?.replies_to_review, path: "review" },
+  ];
+  const reach = [
+    { label: "Leads with a verified address", part: count("verified"), whole: count("leads") },
+    { label: "Leads contacted", part: count("contacted"), whole: count("leads") },
+    { label: "Contacted leads who replied", part: count("replied"), whole: count("contacted") },
+  ];
+
   return (
     <>
       <PageHeader title="Overview" description={`Where ${ws.name} stands, from first fit to closed deal.`} />
       {overview.isError && <ErrorState error={overview.error} onRetry={() => void overview.refetch()} className="px-0 pt-0" />}
       <PipelineRibbon stages={stages} animate />
-      <Panel className="mt-6 max-w-3xl" flush
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <Panel flush
         title={remaining ? "Finish setting up" : "Setup complete"}
         description={remaining ? `${remaining} of ${setup.length} steps left` : "Your workspace is ready to send."}>
-        <div role="progressbar" aria-label="Setup progress" aria-valuemin={0} aria-valuemax={setup.length} aria-valuenow={setup.length - remaining}
-          className="h-1.5 bg-line">
-          <div className="h-full bg-accent transition-[width] duration-700 ease-out" style={{ width: `${((setup.length - remaining) / setup.length) * 100}%` }} />
+        <div className="border-b border-line px-5 py-3">
+          <ProgressBar label="Setup progress" isLabelHidden value={setup.length - remaining} max={setup.length} variant={remaining ? "accent" : "success"} />
         </div>
         <ul className="stagger">
           {setup.map((s) => (
@@ -81,6 +93,30 @@ export default function Overview() {
           ))}
         </ul>
       </Panel>
+      <div className="stagger flex flex-col gap-6">
+        <Panel title="Waiting for you">
+          <dl className="grid grid-cols-2 gap-4">
+            {waiting.map((w) => (
+              <div key={w.label}>
+                <dt className="text-muted">{w.label}</dt>
+                <dd className="tabular font-serif text-3xl font-semibold">
+                  {typeof w.value === "number" ? <CountUp value={w.value} /> : "–"}
+                </dd>
+                {hasRoute(w.path) && <Link className="text-accent-strong underline underline-offset-2" to={workspaceHref(ws.id, w.path)}>Open</Link>}
+              </div>
+            ))}
+          </dl>
+        </Panel>
+        <Panel title="How far your leads get">
+          <div className="flex flex-col gap-4">
+            {reach.map((r) => (
+              <ProgressBar key={r.label} label={r.label} max={Math.max(r.whole ?? 0, 1)} value={Math.min(r.part ?? 0, r.whole ?? 0)}
+                hasValueLabel formatValueLabel={() => `${r.part ?? 0} of ${r.whole ?? 0}`} />
+            ))}
+          </div>
+        </Panel>
+      </div>
+      </div>
     </>
   );
 }

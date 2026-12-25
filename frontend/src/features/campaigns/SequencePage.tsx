@@ -92,10 +92,10 @@ export function SequenceEditor({ campaign }: { campaign: CampaignDetail }) {
   const edges: Edge[] = graph.edges.map((e) => ({
     id: e.id, source: e.source, target: e.target, sourceHandle: branchOf(e), type: "smoothstep",
     label: e.branch ? (e.branch === "yes" ? "Yes" : "No") : undefined,
-    markerEnd: { type: MarkerType.ArrowClosed, color: "var(--color-muted)" },
-    style: { stroke: e.branch === "yes" ? "var(--color-success)" : "var(--color-muted)", strokeWidth: 1.5 },
-    labelStyle: { fill: "var(--color-ink)", fontSize: 12, fontWeight: 600 },
-    labelBgStyle: { fill: "var(--color-surface)", stroke: "var(--color-line)" }, labelBgPadding: [6, 3], labelBgBorderRadius: 4,
+    markerEnd: { type: MarkerType.ArrowClosed, color: "var(--color-text-secondary)" },
+    style: { stroke: e.branch === "yes" ? "var(--color-success)" : "var(--color-text-secondary)", strokeWidth: 1.5 },
+    labelStyle: { fill: "var(--color-text-primary)", fontSize: 12, fontWeight: 600 },
+    labelBgStyle: { fill: "var(--color-background-surface)", stroke: "var(--color-border)" }, labelBgPadding: [6, 3], labelBgBorderRadius: 4,
   }));
 
   const addMenu = (source: string, branch: Branch, label: string) => (
@@ -164,7 +164,7 @@ export function SequenceEditor({ campaign }: { campaign: CampaignDetail }) {
                 }
               }}
               onConnect={(c) => change(connect(graph, c.source, (c.sourceHandle ?? "next") as Branch, c.target))}>
-              <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} color="var(--color-line-strong)" />
+              <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} color="var(--color-border-emphasized)" />
               <Controls showInteractive={false} />
             </ReactFlow>
           </div>

@@ -4,6 +4,7 @@ import { Play, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
+import { NameCell } from "@/components/ui/NameCell";
 import { useCan, useWorkspace } from "@/auth/workspace";
 import {
   Button, ConfirmDialog, controlStyles, DataTable, Menu, MenuItem, PageHeader, toast, useTableState,
@@ -86,7 +87,7 @@ export default function Grid() {
   }));
   const columns: ColumnDef<Row>[] = [
     { id: "name", header: "Lead", enableHiding: false, meta: { className: "sticky left-0 bg-surface" }, cell: ({ row }) =>
-      <Link to={`${base}/leads/${row.original.id}`} className="font-medium text-accent hover:underline">{leadName(row.original)}</Link> },
+      <NameCell name={leadName(row.original)}><Link to={`${base}/leads/${row.original.id}`} className="font-medium text-accent hover:underline">{leadName(row.original)}</Link></NameCell> },
     { id: "company", header: "Company", cell: ({ row }) => row.original.company?.name ?? "–" },
     { id: "email", header: "Email", meta: { className: "max-w-[28rem]" }, cell: ({ row: { original: l } }) => (l.contact?.email
       ? <EmailWithStatus email={l.contact.email} status={l.contact.email_status} />

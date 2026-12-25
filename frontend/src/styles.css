@@ -1,58 +1,73 @@
-@import "tailwindcss";
+/* Layer order first: Astryx reset and theme sit under Tailwind's utilities. */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
 
-@theme {
+@import "tailwindcss";
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+
+/* The app's names for colours, type and corners, all read from the active Astryx theme. */
+@theme reference inline {
   --color-*: initial;
   --color-white: #ffffff;
   --color-transparent: transparent;
   --color-current: currentColor;
-  --color-paper: #f6f7f9;
-  --color-surface: #ffffff;
-  --color-ink: #142038;
-  --color-muted: #5b6577;
-  --color-line: #dce1e9;
-  --color-line-strong: #c3cad6;
-  --color-accent: #0e6a70;
-  --color-accent-strong: #0a5458;
-  --color-accent-soft: #e6f0f1;
-  --color-navy: #13203a;
-  --color-navy-raised: #1f2f4f;
-  --color-navy-line: #2b3a58;
-  --color-navy-muted: #aab4c8;
-  --color-warning: #8f590a;
-  --color-warning-soft: #fbf3e4;
-  --color-danger: #b42318;
-  --color-danger-soft: #fcedeb;
-  --color-success: #1d7a4c;
-  --color-success-soft: #e8f4ee;
+  --color-paper: var(--color-background-body);
+  --color-surface: var(--color-background-surface);
+  --color-ink: var(--color-text-primary);
+  --color-muted: var(--color-text-secondary);
+  --color-line: var(--color-border);
+  --color-line-strong: var(--color-border-emphasized);
+  --color-accent: var(--color-accent);
+  --color-accent-strong: var(--color-text-accent);
+  --color-accent-soft: var(--color-accent-muted);
+  --color-on-accent: var(--color-on-accent);
+  --color-navy: var(--color-on-light);
+  --color-navy-raised: color-mix(in srgb, var(--color-on-light), var(--color-on-dark) 10%);
+  --color-navy-line: color-mix(in srgb, var(--color-on-light), var(--color-on-dark) 16%);
+  --color-navy-muted: color-mix(in srgb, var(--color-on-dark) 68%, transparent);
+  --color-warning: var(--color-text-warning);
+  --color-warning-soft: var(--color-warning-muted);
+  --color-danger: var(--color-text-error);
+  --color-danger-soft: var(--color-error-muted);
+  --color-success: var(--color-text-success);
+  --color-success-soft: var(--color-success-muted);
 
-  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
-  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-sans: var(--font-family-body);
+  --font-serif: var(--font-family-heading);
 
   --radius-*: initial;
-  --radius-control: 4px;
-  --radius-panel: 8px;
+  --radius-control: var(--radius-element);
+  --radius-panel: var(--radius-container);
   --radius-full: 9999px;
 
   --shadow-*: initial;
-  --shadow-overlay: 0 12px 32px -12px rgb(19 32 58 / 0.28);
+  --shadow-overlay: var(--shadow-high);
 }
 
 @layer base {
-  html { background: var(--color-paper); }
   body {
-    color: var(--color-ink);
-    font-family: var(--font-sans);
+    background: var(--color-background-body);
+    color: var(--color-text-primary);
+    font-family: var(--font-family-body);
     font-size: 14px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
-  h1, h2, h3 { font-family: var(--font-serif); font-weight: 600; line-height: 1.25; text-wrap: balance; }
   table, .tabular { font-variant-numeric: tabular-nums; }
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .on-navy :focus-visible { outline-color: #fff; }
-  .on-navy nav { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.22) transparent; }
   button:not(:disabled), [role="button"], select, summary { cursor: pointer; }
 }
+
+/* The selected theme spreads from the control that changed it. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: theme-reveal 420ms cubic-bezier(0.3, 0.7, 0.2, 1); }
+@keyframes theme-reveal { from { clip-path: circle(0 at var(--reveal-x, 100%) var(--reveal-y, 0)); } to { clip-path: circle(150% at var(--reveal-x, 100%) var(--reveal-y, 0)); } }
+/* Wide tables and boards must scroll inside the page, not widen it. */
+.astryx-layout-content { min-width: 0; }
+.react-flow__controls-button { background: var(--color-background-surface); border-color: var(--color-border); fill: var(--color-text-primary); }
+.react-flow__attribution { background: transparent; }
+.react-flow__attribution a { color: var(--color-text-secondary); }
 
 /* Motion only answers a user action: overlays enter in 160ms. */
 @keyframes fade-in { from { opacity: 0; } }
@@ -72,50 +87,8 @@
   }
 }
 
-/* ---------- Themes. Dark keeps the same roles, so components need no dark variants. ---------- */
-:root {
-  color-scheme: light;
-  --ribbon-from: #13203a;
-  --ribbon-to: #0a5458;
-  --chart-2: #13203a;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --color-paper: #0d1422;
-  --color-surface: #151e30;
-  --color-ink: #e8edf6;
-  --color-muted: #9ba7bd;
-  --color-line: #263249;
-  --color-line-strong: #3a4763;
-  --color-accent: #45b7bd;
-  --color-accent-strong: #6fcdd2;
-  --color-accent-soft: #12313a;
-  --color-navy: #090f1c;
-  --color-navy-raised: #1b2741;
-  --color-navy-line: #243150;
-  --color-warning: #e3a64b;
-  --color-warning-soft: #2e2414;
-  --color-danger: #f2796d;
-  --color-danger-soft: #361a1b;
-  --color-success: #52c891;
-  --color-success-soft: #12301f;
-  --ribbon-from: #1d2b49;
-  --ribbon-to: #0f5b60;
-  --chart-2: #8fa3cf;
-}
-/* Light text does not read on the brighter dark-theme accent and danger fills. */
-:root[data-theme="dark"] :is(.bg-accent, .bg-danger) { color: #071417; }
-:root[data-theme="dark"] .react-flow__controls-button { background: var(--color-surface); border-color: var(--color-line); fill: var(--color-ink); }
-:root[data-theme="dark"] .react-flow__attribution { background: transparent; }
-:root[data-theme="dark"] .react-flow__attribution a { color: var(--color-muted); }
-/* The chosen theme spreads from the toggle. */
-::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-::view-transition-new(root) { animation: theme-reveal 420ms cubic-bezier(0.3, 0.7, 0.2, 1); }
-@keyframes theme-reveal { from { clip-path: circle(0 at var(--reveal-x, 100%) var(--reveal-y, 0)); } to { clip-path: circle(150% at var(--reveal-x, 100%) var(--reveal-y, 0)); } }
-
 /* ---------- Motion: it shows what arrived, changed or was pressed. ---------- */
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
-@keyframes grow-y { from { transform: scaleY(0); } }
 @keyframes shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
 .anim-rise { animation: rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
@@ -134,11 +107,6 @@
 .rows-in > tr:nth-child(n + 6) { animation-delay: 125ms; }
 .anim-shake { animation: shake 360ms ease-in-out; }
 .anim-toast { animation: toast-in 260ms cubic-bezier(0.2, 1.3, 0.4, 1); }
-.nav-active::before { animation: grow-y 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-@layer base {
-  button:not(:disabled):active, a[role="button"]:active { transform: scale(0.975); }
-  button { transition-property: color, background-color, border-color, transform; transition-duration: 150ms; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-delay: 0ms !important; }

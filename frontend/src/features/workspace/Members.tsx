@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { NameCell } from "@/components/ui/NameCell";
 import { useUser, type Role } from "@/auth/session";
 import { useCan, useWorkspace } from "@/auth/workspace";
 import {
@@ -62,7 +63,7 @@ export default function Members() {
 
   const columns: ColumnDef<Member>[] = [
     { id: "name", header: "Name", enableHiding: false, cell: ({ row }) => (
-      <span className="font-medium">{row.original.name}{row.original.user_id === me.id && <span className="font-normal text-muted"> (you)</span>}</span>
+      <NameCell name={row.original.name}><span className="font-medium">{row.original.name}{row.original.user_id === me.id && <span className="font-normal text-muted"> (you)</span>}</span></NameCell>
     ) },
     { accessorKey: "email", header: "Email" },
     { id: "role", header: "Role", enableHiding: false, cell: ({ row: { original: m } }) =>

@@ -11,7 +11,7 @@ export function Tooltip({ content, children, side = "top" }: {
       <T.Root>
         <T.Trigger asChild>{children}</T.Trigger>
         <T.Portal>
-          <T.Content side={side} sideOffset={6} className="anim-pop z-60 max-w-64 rounded-control bg-ink px-2.5 py-1.5 text-xs text-white shadow-overlay">
+          <T.Content side={side} sideOffset={6} className="anim-pop z-60 max-w-64 rounded-control bg-ink px-2.5 py-1.5 text-xs text-surface shadow-overlay">
             {content}
           </T.Content>
         </T.Portal>
