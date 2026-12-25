@@ -1,0 +1,62 @@
+# Staging on one VM. Copy .env.example to .env, fill it in, put TLS certs in infra/certs/.
+x-app: &app
+  build: { context: ., dockerfile: backend/Dockerfile }
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql://pf_app:${DB_APP_PASSWORD}@db:5432/prospectflow
+    MIGRATION_DATABASE_URL: postgresql://pf_owner:${DB_OWNER_PASSWORD}@db:5432/prospectflow
+    REDIS_URL: redis://redis:6379/0
+    BEHIND_TLS: "1"
+    DJANGO_DEBUG: "0"
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${DB_SUPER_PASSWORD}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/init-db.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -d prospectflow -U postgres"], interval: 5s, retries: 20 }
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    restart: unless-stopped
+  migrate:
+    <<: *app
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    restart: "no"
+    depends_on: { db: { condition: service_healthy } }
+  api:
+    <<: *app
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_started } }
+  worker:
+    <<: *app
+    command: ["celery", "-A", "config", "worker", "-l", "info", "--concurrency", "4"]
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_started } }
+  beat:
+    <<: *app
+    command: ["celery", "-A", "config", "beat", "-l", "info", "--schedule", "/app/backend/var/celerybeat"]
+    depends_on: { redis: { condition: service_started } }
+  web:
+    build: { context: ., dockerfile: infra/nginx/Dockerfile }
+    environment: { SERVER_NAME: "${SERVER_NAME:-localhost}" }
+    ports: ["80:80", "443:443"]
+    volumes: ["./infra/certs:/etc/nginx/certs:ro"]
+    depends_on: [api]
+    restart: unless-stopped
+  prometheus:
+    image: prom/prometheus:v3.0.1
+    profiles: [observability]
+    volumes: ["./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+  grafana:
+    image: grafana/grafana:11.4.0
+    profiles: [observability]
+    ports: ["127.0.0.1:3000:3000"]
+
+volumes:
+  pgdata:
