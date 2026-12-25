@@ -35,7 +35,7 @@ export default function CampaignList() {
     { id: "status", header: "Status", meta: { sortKey: "status" }, cell: ({ row: { original: c } }) => (
       <span title={c.pause_reason || undefined} className="inline-flex items-center gap-2">
         <Badge tone={STATUS_TONE[c.status]}>{humanize(c.status)}</Badge>
-        {c.pause_reason && <span className="truncate text-[13px] text-muted">{c.pause_reason}</span>}
+        {c.pause_reason && <span className="truncate text-[13px] text-muted" title={c.pause_reason}>{c.pause_reason}</span>}
       </span>
     ) },
     { id: "sent", header: "Sent", meta: { align: "right" }, cell: ({ row }) => num(row.original.id, "sent") },

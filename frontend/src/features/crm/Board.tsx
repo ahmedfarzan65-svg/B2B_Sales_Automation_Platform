@@ -82,7 +82,7 @@ export function Board({ stages, deals, href, onMove }: {
                           ))}
                         </Menu>
                       </div>
-                      <p className="truncate text-[13px] text-muted">{deal.company.name}</p>
+                      <p className="line-clamp-2 break-words text-[13px] text-muted" title={deal.company.name}>{deal.company.name}</p>
                       <p className="tabular mt-1 flex justify-between gap-2 text-[13px]">
                         <span className="font-medium">{formatMoney(Number(deal.value), deal.currency)}</span>
                         <span className="text-muted">{deal.close_date ? formatDate(deal.close_date) : "No close date"}</span>

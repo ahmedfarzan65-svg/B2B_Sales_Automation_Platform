@@ -110,7 +110,7 @@ function Lines({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="divide-y divide-line">
       {rows.map(([k, v]) => (
-        <div key={k} className="flex justify-between gap-3 py-1.5"><dt className="min-w-0 truncate">{k}</dt><dd className="tabular font-medium">{v}</dd></div>
+        <div key={k} className="flex justify-between gap-3 py-1.5"><dt className="min-w-0 break-words">{k}</dt><dd className="tabular shrink-0 font-medium">{v}</dd></div>
       ))}
     </dl>
   );

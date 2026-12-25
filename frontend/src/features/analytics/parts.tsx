@@ -90,7 +90,7 @@ export function Bars({ label, rows, unit = "" }: {
           <span className="flex min-w-0 items-center gap-2">
             <span aria-hidden className="h-4 rounded-r-control bg-accent" style={{ width: `${max ? (r.value / max) * 60 : 0}%`, minWidth: r.value ? 2 : 0 }} />
             <span className="tabular whitespace-nowrap font-medium">{formatNumber(r.value)}{unit}</span>
-            {r.note && <span className="truncate text-[13px] text-muted">{r.note}</span>}
+            {r.note && <span className="text-[13px] text-muted">{r.note}</span>}
           </span>
         </li>
       ))}

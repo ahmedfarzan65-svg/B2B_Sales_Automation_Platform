@@ -104,7 +104,7 @@ export default function ImportWizard() {
               else companies.mutate();
             }}>
               <SelectField label="What the file contains" value={kind} onChange={(e) => setKind(e.target.value as "leads")}
-                options={[{ value: "leads", label: "People (creates contacts, companies and leads)" }, { value: "companies", label: "Companies only" }]}
+                options={[{ value: "leads", label: "People and their companies" }, { value: "companies", label: "Companies only" }]}
                 hint={kind === "companies" ? "Company files are imported at once, matching columns by name." : "The first row must be column names."} />
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="import-file" className="font-medium">File</label>

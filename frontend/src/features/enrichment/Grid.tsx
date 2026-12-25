@@ -11,7 +11,7 @@ import {
 import { api, errorMessage, wsPath } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
-import { EmailBadge, LeadStatusBadge } from "../prospecting/bits";
+import { LeadStatusBadge, EmailWithStatus } from "../prospecting/bits";
 import { leadName, type Lead } from "../prospecting/types";
 import { useLists } from "../prospecting/utils";
 import { ColumnDialog } from "./ColumnDialog";
@@ -88,8 +88,8 @@ export default function Grid() {
     { id: "name", header: "Lead", enableHiding: false, meta: { className: "sticky left-0 bg-surface" }, cell: ({ row }) =>
       <Link to={`${base}/leads/${row.original.id}`} className="font-medium text-accent hover:underline">{leadName(row.original)}</Link> },
     { id: "company", header: "Company", cell: ({ row }) => row.original.company?.name ?? "–" },
-    { id: "email", header: "Email", cell: ({ row: { original: l } }) => (l.contact?.email
-      ? <span className="inline-flex items-center gap-2">{l.contact.email}<EmailBadge status={l.contact.email_status} /></span>
+    { id: "email", header: "Email", meta: { className: "max-w-[28rem]" }, cell: ({ row: { original: l } }) => (l.contact?.email
+      ? <EmailWithStatus email={l.contact.email} status={l.contact.email_status} />
       : <span className="text-muted">Missing</span>) },
     { id: "phone", header: "Phone", cell: ({ row }) => row.original.contact?.phone || <span className="text-muted">Missing</span> },
     { id: "title", header: "Job title", cell: ({ row }) => row.original.contact?.job_title || <span className="text-muted">Missing</span> },
@@ -109,7 +109,7 @@ export default function Grid() {
         getRowId={(r) => r.id} storageKey="enrichment" searchPlaceholder={list ? undefined : "Search name, email, company"}
         loading={rows.isPending} fetching={rows.isFetching} error={rows.error ?? defs.error} onRetry={() => void refresh()}
         toolbar={
-          <select aria-label="List" className={cn(controlStyles, "h-9 w-auto max-w-full")} value={table.filters.list ?? ""}
+          <select aria-label="List" className={cn(controlStyles, "h-9 w-auto min-w-0 max-w-full")} value={table.filters.list ?? ""}
             onChange={(e) => setSearch(e.target.value ? { list: e.target.value } : {})}>
             <option value="">All leads</option>
             {lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}

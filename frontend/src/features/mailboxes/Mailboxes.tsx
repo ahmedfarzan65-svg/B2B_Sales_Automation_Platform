@@ -38,7 +38,7 @@ export default function Mailboxes() {
 
   const columns: ColumnDef<Mailbox>[] = [
     { id: "email", header: "Mailbox", enableHiding: false, cell: ({ row: { original: m } }) => (
-      <span><span className="font-medium">{m.email}</span>{m.sender_name && <span className="ml-2 text-muted">{m.sender_name}</span>}</span>
+      <span className="flex flex-col py-1 leading-tight"><span className="truncate font-medium" title={m.email}>{m.email}</span>{m.sender_name && <span className="truncate text-[13px] text-muted" title={m.sender_name}>{m.sender_name}</span>}</span>
     ) },
     { id: "provider", header: "Type", cell: ({ row }) => <Badge>{PROVIDER_LABEL[row.original.provider]}</Badge> },
     { id: "status", header: "Status", cell: ({ row: { original: m } }) => (

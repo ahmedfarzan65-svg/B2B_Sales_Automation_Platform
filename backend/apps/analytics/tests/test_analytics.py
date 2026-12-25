@@ -35,7 +35,8 @@ def test_campaign_funnel_overview_breakdowns(owner):
     data = owner.get("analytics/campaigns").json()["data"]
     assert data["totals"]["sent"] == 10 and data["rates"]["replied"] == 20.0
     stages = owner.get("analytics/funnel").json()["data"]["stages"]
-    assert [s["count"] for s in stages] == [4, 3, 2, 0, 1] and stages[1]["conversion"] == 75.0
+    # A lead marked won has reached the deal stage, even without a deal record.
+    assert [s["count"] for s in stages] == [4, 3, 2, 1, 1] and stages[1]["conversion"] == 75.0
     ribbon = owner.get("analytics/overview").json()["data"]["ribbon"]
     assert [r["key"] for r in ribbon] == ["icps", "leads", "verified", "contacted", "replied", "deals"]
     for by in services.DIMENSIONS:
