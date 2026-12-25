@@ -538,7 +538,7 @@ def stats(ws):
     def load():
         spend = EnrichmentRun.objects.filter(workspace_id=ws.id).aggregate(t=Sum("actual_cost"))["t"] or Decimal(0)
         verified = (EnrichmentResult.objects.filter(workspace_id=ws.id, result__email_status="valid")
-                    .values("lead_id").distinct().count())
+                    .values("lead_id").order_by().distinct().count())
         by_provider = {}
         for s in ProviderStat.objects.filter(workspace_id=ws.id):
             p = by_provider.setdefault(s.provider, {"provider": s.provider, "attempts": 0, "hits": 0, "spend": 0.0})

@@ -387,7 +387,7 @@ def facets(ws):
     def load():
         base = Company.objects.filter(workspace_id=ws.id)
         names = {"industry": "industries", "geography": "geographies", "revenue_band": "revenue_bands"}
-        return {plural: sorted(base.exclude(**{key: ""}).values_list(key, flat=True).distinct()[:500])
+        return {plural: sorted(base.exclude(**{key: ""}).values_list(key, flat=True).order_by(key).distinct()[:500])
                 for key, plural in names.items()} | {"total": base.count()}
     return cache.remember(ws.id, "companies", "facets", 120, load)
 

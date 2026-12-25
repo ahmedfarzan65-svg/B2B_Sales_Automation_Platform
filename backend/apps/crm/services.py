@@ -454,4 +454,4 @@ def merge_contact(ws, from_contact_id, to_contact_id):
 
 def contact_ids_on_deals(ws):
     """Contacts that are part of a deal; retention keeps them while the deal record exists."""
-    return list(DealContact.objects.filter(workspace_id=ws.id).values_list("contact_id", flat=True).distinct())
+    return list(DealContact.objects.filter(workspace_id=ws.id).values_list("contact_id", flat=True).order_by().distinct())
