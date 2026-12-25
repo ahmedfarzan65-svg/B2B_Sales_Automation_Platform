@@ -1,17 +1,26 @@
 """Create clearly synthetic demo data in a user's first workspace.
 
     python manage.py seed_demo you@example.com
+    python manage.py seed_demo demo@prospectflow.test --create-login
+
+--create-login makes a verified local account and workspace if missing and writes
+its random password to backend/var/demo-login.txt (gitignored).
 """
+import secrets
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 
+from apps.accounts import services as accounts
 from apps.companies import services as companies
 from apps.contacts import services as contacts
 from apps.icp import services as icps
 from apps.leads import services as leads
 from apps.lists import services as lists
-from apps.tenancy.services import workspaces_for
+from apps.tenancy.services import create_workspace, workspaces_for
 from shared.db import workspace_context
 
 MARK = "Synthetic demo record."
@@ -36,9 +45,13 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("email")
+        parser.add_argument("--create-login", action="store_true")
 
     def handle(self, *args, **options):
-        user = get_user_model().objects.filter(email=options["email"].strip().lower()).first()
+        email = options["email"].strip().lower()
+        if options["create_login"]:
+            self._create_login(email)
+        user = get_user_model().objects.filter(email=email).first()
         if user is None:
             raise CommandError("No user with that email address.")
         membership = workspaces_for(user).order_by("created_at").first()
@@ -48,6 +61,21 @@ class Command(BaseCommand):
         with transaction.atomic(), workspace_context(ws.id):
             counts = self._seed(ws, user)
         self.stdout.write(self.style.SUCCESS(f"Seeded workspace '{ws.name}': {counts}"))
+
+    def _create_login(self, email):
+        users = get_user_model().objects
+        if users.filter(email=email).exists():
+            return
+        password = secrets.token_urlsafe(15)
+        accounts.register(email, password, "Demo Owner")
+        user = users.get(email=email)
+        user.email_verified_at = timezone.now()
+        user.save(update_fields=["email_verified_at"])
+        create_workspace(user, name="Demo Workspace")
+        path = settings.BASE_DIR / "var" / "demo-login.txt"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(f"email: {email}\npassword: {password}\n", encoding="utf-8")
+        self.stdout.write(f"Login written to {path}")
 
     def _seed(self, ws, user):
         icp = next((i for i in icps.list_icps(ws) if i["name"] == "Demo: mid-market software and fintech"), None)

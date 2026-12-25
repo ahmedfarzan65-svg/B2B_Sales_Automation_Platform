@@ -380,3 +380,8 @@ def coverage(ws):
     counts = Lead.objects.filter(workspace_id=ws.id).aggregate(
         **{name: Count("id", filter=cond) for name, cond in checks.items()})
     return {name: round(100 * n / total, 1) if total else 0.0 for name, n in counts.items()}
+
+
+def verified_count(ws):
+    """Leads whose contact has a verified email, however it was verified."""
+    return Lead.objects.filter(workspace_id=ws.id, contact__email_status="valid").count()

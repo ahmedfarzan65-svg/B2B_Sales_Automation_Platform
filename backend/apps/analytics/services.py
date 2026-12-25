@@ -35,7 +35,6 @@ def overview(ws):
     """Live counts for the pipeline ribbon: ICP, leads, verified, contacted, replied, deals."""
     def build():
         from apps.crm import services as crm
-        from apps.enrichment import services as enrichment
         from apps.icp import services as icps
         from apps.inbox import services as inbox
         from apps.leads import services as leads
@@ -44,7 +43,7 @@ def overview(ws):
         return {"ribbon": [
             {"key": "icps", "label": "ICPs", "count": len(icps.list_icps(ws))},
             {"key": "leads", "label": "Leads", "count": sum(status.values())},
-            {"key": "verified", "label": "Verified", "count": enrichment.stats(ws).get("verified", 0)},
+            {"key": "verified", "label": "Verified", "count": leads.verified_count(ws)},
             {"key": "contacted", "label": "Contacted",
              "count": sum(status.get(s, 0) for s in ("contacted", "replied", "won", "lost"))},
             {"key": "replied", "label": "Replied", "count": status.get("replied", 0) + status.get("won", 0)},
